@@ -68,6 +68,9 @@
   .dMax { width: 48px; font-size: 21px; font-weight: 600; -webkit-flex: none; flex: none; }
   #offline { display: none; position: absolute; top: 18px; right: 22px; z-index: 6; background: rgba(240,170,60,0.18);
              color: #e0901e; border: 1px solid rgba(224,144,30,0.55); border-radius: 12px; padding: 6px 13px; font-size: 16px; font-weight: 600; }
+  /* eco CPU : animations en pause quand la slide est hors ecran */
+  html.cachee *, html.cachee *:before, html.cachee *:after {
+    -webkit-animation-play-state: paused !important; animation-play-state: paused !important; }
 </style>
 </head>
 <body>
@@ -321,6 +324,23 @@ load();
 function tick() { render(); setTimeout(tick, 60000 - (Date.now() % 60000) + 50); }
 setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
 setInterval(load, REFRESH_MIN * 60000);
+</script>
+<script>
+/* eco CPU : la slide se met en pause quand le shell signale qu'elle n'est pas a l'ecran */
+(function(){
+  var ID_PAGE="meteo";
+  var VISIBLE=true, T=null, h=document.documentElement;
+  window.CADRE_VISIBLE=function(){return VISIBLE;};
+  window.addEventListener("message",function(e){
+    if(!e.data||e.data.type!=="actif")return;
+    var vis=e.data.value===ID_PAGE;
+    if(vis===VISIBLE&&!(vis&&T))return;
+    VISIBLE=vis; if(T){clearTimeout(T);T=null;}
+    if(!vis){ T=setTimeout(function(){ if(!VISIBLE) h.className+=" cachee"; },700); return; }
+    h.className=h.className.replace(/\s*\bcachee\b/g,"");
+    if(typeof window.onCadreVisible==="function") setTimeout(function(){ if(VISIBLE) window.onCadreVisible(); },700);
+  });
+})();
 </script>
 </body>
 </html>

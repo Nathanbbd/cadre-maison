@@ -92,6 +92,9 @@
   #tideTrend b { color: var(--ink); font-weight: 700; }
   #tideCurve { -webkit-flex: 1; flex: 1; margin-top: 8px; min-height: 0; }
   #tideCurve svg { width: 100%; height: 100%; display: block; }
+  /* eco CPU : animations en pause quand la slide est hors ecran */
+  html.cachee *, html.cachee *:before, html.cachee *:after {
+    -webkit-animation-play-state: paused !important; animation-play-state: paused !important; }
 </style>
 </head>
 <body>
@@ -445,6 +448,23 @@ function tick() { render(); setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
 setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
 setInterval(loadAll, REFRESH_MIN * 60000);
 setInterval(loadNote, 60000);
+</script>
+<script>
+/* eco CPU : la slide se met en pause quand le shell signale qu'elle n'est pas a l'ecran */
+(function(){
+  var ID_PAGE="accueil";
+  var VISIBLE=true, T=null, h=document.documentElement;
+  window.CADRE_VISIBLE=function(){return VISIBLE;};
+  window.addEventListener("message",function(e){
+    if(!e.data||e.data.type!=="actif")return;
+    var vis=e.data.value===ID_PAGE;
+    if(vis===VISIBLE&&!(vis&&T))return;
+    VISIBLE=vis; if(T){clearTimeout(T);T=null;}
+    if(!vis){ T=setTimeout(function(){ if(!VISIBLE) h.className+=" cachee"; },700); return; }
+    h.className=h.className.replace(/\s*\bcachee\b/g,"");
+    if(typeof window.onCadreVisible==="function") setTimeout(function(){ if(VISIBLE) window.onCadreVisible(); },700);
+  });
+})();
 </script>
 </body>
 </html>
