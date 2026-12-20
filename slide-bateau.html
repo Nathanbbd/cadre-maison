@@ -21,45 +21,68 @@
   html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
   body { font-family: "Barlow", "Roboto", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
   #stage { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; background: var(--bg);
-           -webkit-transform-origin: 0 0; transform-origin: 0 0; -webkit-box-sizing: border-box; box-sizing: border-box; padding: 38px 48px; }
+           -webkit-transform-origin: 0 0; transform-origin: 0 0; -webkit-box-sizing: border-box; box-sizing: border-box; padding: 30px 48px; }
   .cond { font-family: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", sans-serif; }
 
-  #head { display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end; }
-  #title { -webkit-flex: 1; flex: 1; font-size: 48px; font-weight: 700; line-height: 1; }
-  #place { font-size: 22px; color: var(--muted); margin-left: 16px; padding-bottom: 6px; }
+  #head { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; height: 48px; }
+  #title { font-size: 44px; font-weight: 700; line-height: 1; }
+  #alert { display: none; margin-left: 22px; background: var(--bad); color: #fff; font-weight: 700; font-size: 19px;
+           border-radius: 22px; padding: 8px 18px; }
+  #headFill { -webkit-flex: 1; flex: 1; }
+  #place { font-size: 22px; color: var(--muted); margin-left: 16px; }
 
-  #verdict { margin-top: 20px; border-radius: 18px; padding: 18px 24px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  #verdict { margin-top: 16px; border-radius: 18px; padding: 14px 22px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   #verdict.load { background: rgba(127,155,163,0.12); }
   #verdict.ok { background: var(--okbg); } #verdict.warn { background: var(--warnbg); } #verdict.bad { background: var(--badbg); }
   #vDot { width: 20px; height: 20px; border-radius: 10px; margin-right: 18px; -webkit-flex: none; flex: none; }
   #verdict.ok #vDot { background: var(--ok); } #verdict.warn #vDot { background: var(--warn); } #verdict.bad #vDot { background: var(--bad); }
   #vTxt { -webkit-flex: 1; flex: 1; }
-  #vTitle { font-size: 34px; font-weight: 700; line-height: 1; }
+  #vTitle { font-size: 32px; font-weight: 700; line-height: 1; }
   #verdict.ok #vTitle { color: var(--ok); } #verdict.warn #vTitle { color: var(--warn); } #verdict.bad #vTitle { color: var(--bad); }
   #vReason { font-size: 19px; color: var(--muted); margin-top: 5px; }
 
-  #body { display: -webkit-flex; display: flex; margin-top: 24px; }
-  #left { -webkit-flex: 1; flex: 1; padding-right: 36px; }
-  .metric { padding: 16px 0; border-bottom: 1px solid var(--line); }
+  #body { display: -webkit-flex; display: flex; margin-top: 14px; }
+  #left { -webkit-flex: 1; flex: 1; padding-right: 30px; }
+  .metric { padding: 9px 0; border-bottom: 1px solid var(--line); }
   .metric:first-child { padding-top: 0; }
-  .mLbl { font-size: 17px; letter-spacing: 1px; color: var(--faint); text-transform: uppercase; font-weight: 600; }
-  .mVal { font-size: 40px; font-weight: 700; line-height: 1.05; margin-top: 4px; }
-  .mVal small { font-size: 22px; color: var(--muted); font-weight: 600; }
-  .mSub { font-size: 19px; color: var(--muted); margin-top: 3px; }
-  #advice { margin-top: 16px; font-size: 20px; color: var(--ink); }
+  .mLbl { font-size: 15px; letter-spacing: 1px; color: var(--faint); text-transform: uppercase; font-weight: 600; }
+  .mVal { font-size: 34px; font-weight: 700; line-height: 1.05; margin-top: 2px; }
+  .mVal small { font-size: 20px; color: var(--muted); font-weight: 600; }
+  .mSub { font-size: 18px; color: var(--muted); margin-top: 2px; }
+  #advice { margin-top: 10px; font-size: 19px; color: var(--ink); }
   #advice b { color: var(--accent); }
 
-  #map { width: 420px; -webkit-flex: none; flex: none; }
-  #map svg { width: 420px; height: 420px; display: block; margin: 0 auto; }
-  #mapLbl { text-align: center; font-size: 18px; color: var(--muted); margin-top: 6px; }
+  #map { width: 330px; -webkit-flex: none; flex: none; }
+  #map svg { width: 330px; height: 330px; display: block; margin: 0 auto; }
+  #mapLbl { text-align: center; font-size: 15px; color: var(--muted); margin-top: 4px; }
 
-  #foot { position: absolute; left: 48px; right: 48px; bottom: 16px; font-size: 13px; color: var(--faint2); }
+  /* frise heure par heure */
+  #tl { position: absolute; left: 48px; right: 48px; bottom: 38px; }
+  #tlHead { display: -webkit-flex; display: flex; -webkit-align-items: baseline; align-items: baseline; margin-bottom: 8px; }
+  #tlTitle { font-size: 15px; letter-spacing: 1px; color: var(--faint); text-transform: uppercase; font-weight: 600; }
+  #tlBest { margin-left: 14px; font-size: 22px; font-weight: 700; }
+  #tlBest.ok { color: var(--ok); } #tlBest.warn { color: var(--warn); } #tlBest.bad { color: var(--bad); }
+  #tlSun { -webkit-flex: 1; flex: 1; text-align: right; font-size: 17px; color: var(--muted); }
+  #tlRow { display: -webkit-flex; display: flex; }
+  .h { -webkit-flex: 1; flex: 1; margin: 0 2px; text-align: center; border-radius: 10px; padding: 6px 0 7px; border: 3px solid transparent; }
+  .h.ok { background: var(--okbg); } .h.warn { background: var(--warnbg); } .h.bad, .h.dry { background: var(--badbg); }
+  .h.night, .h.past { background: transparent; opacity: 0.38; }
+  .h.best { border-color: var(--ok); }
+  .h.bestw { border-color: var(--warn); }
+  .hH { font-size: 16px; color: var(--muted); font-weight: 600; }
+  .hA { display: inline-block; font-size: 22px; line-height: 1; margin: 3px 0 1px; color: var(--ink);
+        -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%; }
+  .hW { font-size: 24px; font-weight: 700; line-height: 1.05; }
+  .hG { font-size: 14px; color: var(--muted); }
+  .hX { font-size: 13px; color: var(--bad); font-weight: 700; }
+
+  #foot { position: absolute; left: 48px; right: 48px; bottom: 12px; font-size: 13px; color: var(--faint2); }
   #foot span { float: right; }
 </style>
 </head>
 <body>
 <div id="stage">
-  <div id="head"><div id="title">Sortie bateau</div><div id="place">Port de la Gravette</div></div>
+  <div id="head"><div id="title">Sortie bateau</div><div id="alert"></div><div id="headFill"></div><div id="place">Port de la Gravette</div></div>
 
   <div id="verdict"><div id="vDot"></div><div id="vTxt"><div id="vTitle"></div><div id="vReason"></div></div></div>
 
@@ -67,12 +90,18 @@
     <div id="left">
       <div class="metric"><div class="mLbl">Vent</div><div class="mVal cond" id="windVal"></div><div class="mSub" id="windSub"></div></div>
       <div class="metric"><div class="mLbl">Houle / mer</div><div class="mVal cond" id="waveVal"></div><div class="mSub" id="waveSub"></div></div>
+      <div class="metric"><div class="mLbl">Marée</div><div class="mVal cond" id="tideVal"></div><div class="mSub" id="tideSub"></div></div>
       <div id="advice"></div>
     </div>
-    <div id="map"><div id="mapSvg"></div><div id="mapLbl">Flèche pleine = vent · pointillés = houle (d'où ça vient)</div></div>
+    <div id="map"><div id="mapSvg"></div><div id="mapLbl">Flèche pleine = vent · pointillés = houle</div></div>
   </div>
 
-  <div id="foot">Vent &amp; houle : Open-Meteo (marine). Repères indicatifs, ne remplacent pas le bulletin météo marine (VHF / Météo-France).<span id="src"></span></div>
+  <div id="tl">
+    <div id="tlHead"><div id="tlTitle"></div><div id="tlBest"></div><div id="tlSun"></div></div>
+    <div id="tlRow"></div>
+  </div>
+
+  <div id="foot">Vent &amp; houle : Open-Meteo · marées : Worker marées. Repères indicatifs, ne remplacent pas le bulletin météo marine (VHF / Météo-France).<span id="src"></span></div>
 </div>
 
 <script src="common.js"></script>
@@ -80,9 +109,16 @@
 var LAT = 47.133, LON = -2.21;   /* Port de la Gravette / Pointe Saint-Gildas */
 var WIND_LIMIT = 25;             /* ta limite perso en km/h (vent moyen) */
 var GUST_WARN = 40, GUST_BAD = 55;   /* rafales : au-delà, « Prudence » puis « Déconseillé » */
+var GALE_KMH = 50;               /* force 7 Beaufort : seuil des BMS côte de Météo-France */
+/* Le port assèche : hauteur d'eau minimale (en m, échelle des marées) pour entrer/sortir.
+   null = pas encore réglé → la frise n'en tient pas compte. */
+var PORT_MIN_HEIGHT = null;
+var TL_FROM = 8, TL_TO = 20;     /* frise : de 8 h à 20 h */
+var TIDES_URL = "https://maree.boisbourdinnathande.workers.dev/";
 var REFRESH_MIN = 20;
 
 function fr1(n) { return (Math.round(n * 10) / 10).toFixed(1).replace(".", ","); }
+var JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 
 /* thème : voir common.js */
 function cv(name) { try { return getComputedStyle(document.documentElement).getPropertyValue(name).replace(/\s/g, "") || "#888"; } catch (e) { return "#888"; } }
@@ -98,7 +134,7 @@ function verdict(wind, gust, wave) {
   var miss = wave == null ? " (état de la mer indisponible)" : "";
   if (bad.length) return { c: "bad", t: "Déconseillé", r: cap(bad.concat(warn).join(", ")) + " — mieux vaut rester au port" + miss };
   if (warn.length) return { c: "warn", t: "Prudence", r: cap(warn.join(", ")) + " — ça peut secouer, bien s'équiper, rester près" + miss };
-  return { c: "ok", t: "Bon pour sortir", r: "Vent sous ta limite (" + WIND_LIMIT + " km/h)" + (wave != null ? ", mer peu agitée" : "") + miss };
+  return { c: "ok", t: "Conditions favorables", r: "Vent sous ta limite (" + WIND_LIMIT + " km/h)" + (wave != null ? ", mer peu agitée" : "") + miss };
 }
 function cap(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
 function shelter(deg) {
@@ -140,13 +176,124 @@ function drawMap(windDeg, swellDeg) {
   s += '<circle cx="' + CX + '" cy="' + CY + '" r="' + (R + 3) + '" fill="none" stroke="rgba(10,30,45,0.18)" stroke-width="2"/>';
   if (swellDeg != null) { var se = edge(swellDeg); s += arrow(lerp(PORT, se, 0.9), lerp(PORT, se, 0.16), "#8a3fb0", 5, "houle", true); }
   if (windDeg != null) { var we = edge(windDeg); s += arrow(we, lerp(PORT, we, 0.1), "#15467e", 7, "VENT", false); }
-  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ' + S + ' ' + S + '" width="420" height="420">' + s + '</svg>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ' + S + ' ' + S + '" width="330" height="330">' + s + '</svg>';
 }
 
+/* ---------- données ---------- */
 var DATA = null, lastLoad = null;
+var WIND_H = null, WAVE_H = null, TIDES = null;   /* prévisions heure par heure + marées */
+
+function dayKey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+/* valeur horaire d'une série Open-Meteo pour la date d (heure pleine) */
+function hourly(H, field, d) {
+  if (!H || !H.time) return null;
+  var k = dayKey(d) + "T" + pad(d.getHours()) + ":00";
+  for (var i = 0; i < H.time.length; i++) if (H.time[i] === k) { var v = H[field][i]; return v == null ? null : v; }
+  return null;
+}
+
+/* Première heure, dans les 24 h, où le vent moyen atteint force 7 */
+function galeAhead(now) {
+  if (!WIND_H) return null;
+  for (var i = 0; i < WIND_H.time.length; i++) {
+    var t = parseLocal(WIND_H.time[i]);
+    if (t.getTime() + 3600000 <= now.getTime() || t.getTime() > now.getTime() + 24 * 3600000) continue;
+    if (WIND_H.wind_speed_10m[i] >= GALE_KMH) return t;
+  }
+  return null;
+}
+
+/* Les créneaux de la frise : aujourd'hui, ou demain passé TL_TO */
+function buildSlots(now) {
+  var day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var tomorrow = now.getHours() >= TL_TO;
+  if (tomorrow) { var nx = new Date(day.getTime() + 36 * 3600000); day = new Date(nx.getFullYear(), nx.getMonth(), nx.getDate()); }
+  var sun = sunTimes(day, LAT, LON), slots = [];
+  for (var h = TL_FROM; h <= TL_TO; h++) {
+    var t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, 0, 0), end = new Date(t.getTime() + 3600000);
+    var s = { h: h, t: t, wind: hourly(WIND_H, "wind_speed_10m", t), gust: hourly(WIND_H, "wind_gusts_10m", t),
+              dir: hourly(WIND_H, "wind_direction_10m", t), wave: hourly(WAVE_H, "wave_height", t) };
+    if (end <= now) s.c = "past";
+    else if ((sun.rise && end <= sun.rise) || (sun.set && t >= sun.set)) s.c = "night";
+    else if (s.wind == null) s.c = "past";
+    else {
+      s.c = verdict(s.wind, s.gust, s.wave).c;
+      if (PORT_MIN_HEIGHT != null && TIDES) {
+        var hMid = tideHeight(TIDES, new Date(t.getTime() + 1800000));
+        if (hMid != null && hMid < PORT_MIN_HEIGHT) { s.c = "dry"; s.dry = true; }
+      }
+    }
+    slots.push(s);
+  }
+  return { day: day, tomorrow: tomorrow, sun: sun, slots: slots };
+}
+
+/* Plus longue suite d'heures « ok » (à défaut « warn »), la plus tôt en cas d'égalité */
+function bestRun(slots, cls) {
+  var best = null, i = 0;
+  while (i < slots.length) {
+    if (slots[i].c !== cls) { i++; continue; }
+    var j = i; while (j + 1 < slots.length && slots[j + 1].c === cls) j++;
+    if (!best || (j - i) > (best.b - best.a)) best = { a: i, b: j };
+    i = j + 1;
+  }
+  return best;
+}
+
+function renderTimeline(now) {
+  var B = buildSlots(now), slots = B.slots;
+  var run = bestRun(slots, "ok"), cls = "ok";
+  if (!run) { run = bestRun(slots, "warn"); cls = "warn"; }
+  el("tlTitle").innerHTML = B.tomorrow ? "Demain " + JOURS[B.day.getDay()] : "Aujourd'hui";
+  var anyData = false;
+  for (var k = 0; k < slots.length; k++) if (slots[k].wind != null) anyData = true;
+  if (!anyData) { el("tlBest").className = ""; el("tlBest").innerHTML = ""; }
+  else if (run) {
+    el("tlBest").className = cls;
+    el("tlBest").innerHTML = (cls === "ok" ? "Meilleur créneau " : "Créneau possible, avec prudence ") +
+      slots[run.a].h + " h – " + (slots[run.b].h + 1) + " h";
+  } else { el("tlBest").className = "bad"; el("tlBest").innerHTML = "Pas de créneau favorable"; }
+  el("tlSun").innerHTML = (B.sun.rise ? "Lever " + hhmm(B.sun.rise) : "") + (B.sun.set ? " · Coucher " + hhmm(B.sun.set) : "");
+
+  var html = "";
+  for (var i = 0; i < slots.length; i++) {
+    var s = slots[i], c = "h " + s.c;
+    if (run && i >= run.a && i <= run.b) c += cls === "ok" ? " best" : " bestw";
+    html += '<div class="' + c + '"><div class="hH">' + s.h + ' h</div>';
+    if (s.wind != null && s.c !== "past" && s.c !== "night") {
+      /* la flèche montre où le vent va (il vient de s.dir) */
+      var rot = "rotate(" + Math.round(s.dir + 180) + "deg)";
+      html += '<div class="hA" style="-webkit-transform:' + rot + ';transform:' + rot + '">↑</div>' +
+              '<div class="hW cond">' + Math.round(s.wind) + '</div>' +
+              (s.dry ? '<div class="hX">à sec</div>' : '<div class="hG">raf. ' + Math.round(s.gust) + '</div>');
+    } else {
+      html += '<div class="hA">&nbsp;</div><div class="hW cond">&nbsp;</div><div class="hG">&nbsp;</div>';
+    }
+    html += '</div>';
+  }
+  el("tlRow").innerHTML = html;
+}
+
+function renderTide(now) {
+  if (!TIDES) { el("tideVal").innerHTML = "–"; el("tideSub").innerHTML = ""; return; }
+  var next = null, today = [], k0 = dayKey(now);
+  for (var i = 0; i < TIDES.length; i++) {
+    var e = TIDES[i];
+    if (!next && e.date > now) next = e;
+    if (dayKey(e.date) === k0) today.push(e);
+  }
+  if (!next) { el("tideVal").innerHTML = "–"; el("tideSub").innerHTML = ""; return; }
+  var pm = null;   /* coefficient : celui de la prochaine pleine mer */
+  for (var j = 0; j < TIDES.length; j++) if (TIDES[j].type === "PM" && TIDES[j].date > now) { pm = TIDES[j]; break; }
+  el("tideVal").innerHTML = (next.type === "PM" ? "Pleine mer " : "Basse mer ") + hhmm(next.date) +
+    (pm && pm.coef ? ' <small>· coef ' + pm.coef + '</small>' : "");
+  var parts = [];
+  for (var k = 0; k < today.length; k++) parts.push((today[k].type === "PM" ? "PM " : "BM ") + hhmm(today[k].date));
+  el("tideSub").innerHTML = parts.length ? "Aujourd'hui : " + parts.join(" · ") : "";
+}
 
 function render() {
-  var d = DATA || {};
+  var now = new Date(), d = DATA || {};
   var hasWind = d.wind != null, hasWave = d.wave != null;
   if (!hasWind) {
     /* pas encore de vent (démarrage ou hors ligne sans cache) : pas de faux verdict */
@@ -164,8 +311,17 @@ function render() {
   } else {
     el("waveVal").innerHTML = "–"; el("waveSub").innerHTML = hasWind ? "Indisponible pour l'instant" : "";
   }
+  /* alerte coup de vent (force 7) */
+  var g = hasWind && d.wind >= GALE_KMH ? now : galeAhead(now), al = el("alert");
+  if (g) {
+    var when = g <= now ? "en cours" : (dayKey(g) === dayKey(now) ? "dès " + g.getHours() + " h" : JOURS[g.getDay()] + " " + g.getHours() + " h");
+    al.innerHTML = "⚠ Coup de vent " + when + " — vérifier le BMS"; al.style.display = "block";
+  } else al.style.display = "none";
+
   el("advice").innerHTML = hasWind ? shelter(d.wdir) : "";
   el("mapSvg").innerHTML = drawMap(hasWind ? d.wdir : null, (d.swellDir != null ? d.swellDir : d.wdirW));
+  renderTide(now);
+  renderTimeline(now);
   var ot = offT();
   el("src").innerHTML = ot ? "⚠ Hors ligne · maj " + hhmm(new Date(ot)) : (lastLoad ? "Maj " + hhmm(lastLoad) : "");
 }
@@ -173,22 +329,29 @@ function render() {
 var offW = 0, offM = 0;
 function offT() { return (offW || offM) ? Math.max(offW, offM) : 0; }
 function loadWind() {
-  var url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON + "&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m&timezone=Europe%2FParis";
-  jget("bat_wind", url, function (res, stale, t) {
+  var url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
+    "&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m&forecast_days=3&timezone=Europe%2FParis";
+  jget("bat_wind2", url, function (res, stale, t) {
     var j = res.current; DATA = DATA || {};
     DATA.wind = j.wind_speed_10m; DATA.gust = j.wind_gusts_10m; DATA.wdir = j.wind_direction_10m;
+    WIND_H = res.hourly || null;
     offW = stale ? t : 0; lastLoad = new Date(); render();
   });
 }
 function loadMarine() {
-  var url = "https://marine-api.open-meteo.com/v1/marine?latitude=" + LAT + "&longitude=" + LON + "&current=wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,swell_wave_direction&timezone=Europe%2FParis";
-  jget("bat_marine", url, function (res, stale, t) {
+  var url = "https://marine-api.open-meteo.com/v1/marine?latitude=" + LAT + "&longitude=" + LON +
+    "&current=wave_height,wave_period,wave_direction,swell_wave_height,swell_wave_period,swell_wave_direction&hourly=wave_height&forecast_days=3&timezone=Europe%2FParis";
+  jget("bat_marine2", url, function (res, stale, t) {
     var j = res.current; DATA = DATA || {};
     DATA.wave = j.wave_height; DATA.period = j.wave_period; DATA.wdirW = j.wave_direction; DATA.swellH = j.swell_wave_height; DATA.swellP = j.swell_wave_period; DATA.swellDir = j.swell_wave_direction;
+    WAVE_H = res.hourly || null;
     offM = stale ? t : 0; lastLoad = new Date(); render();
   });
 }
-function loadAll() { loadWind(); loadMarine(); }
+function loadTides() {
+  jget("bat_tides", TIDES_URL, function (p) { try { TIDES = tideExtrema(p); } catch (e) { TIDES = null; } render(); });
+}
+function loadAll() { loadWind(); loadMarine(); loadTides(); }
 
 cadreSlide("bateau", { render: render, load: loadAll, refreshMin: REFRESH_MIN });
 </script>
