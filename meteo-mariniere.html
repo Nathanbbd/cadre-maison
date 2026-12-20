@@ -57,9 +57,6 @@
 
   #foot { position: absolute; left: 56px; right: 56px; bottom: 14px; font-size: 13px; color: var(--faint2); }
   #foot span { float: right; }
-  /* eco CPU : animations en pause quand la slide est hors ecran */
-  html.cachee *, html.cachee *:before, html.cachee *:after {
-    -webkit-animation-play-state: paused !important; animation-play-state: paused !important; }
 </style>
 </head>
 <body>
@@ -95,15 +92,15 @@
   <div id="foot">Météo : Open-Meteo (modèles Météo-France), vent en km/h.<span id="src"></span></div>
 </div>
 
+<script src="common.js"></script>
 <script>
 /* ============================================================
    Open-Meteo est gratuit, sans clé. Mets USE_LIVE = true pour les
    vraies données (ou remplace les URL par celles de ton Worker).
    ============================================================ */
 var USE_LIVE = true;
-var LAT = 47.14, LON = -2.19;          // La Plaine-sur-Mer (terre)
 var SEA_LAT = 47.13, SEA_LON = -2.28;  // un point en mer, au large de la pointe Saint-Gildas
-var FORECAST_URL = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
+var FORECAST_URL = "https://api.open-meteo.com/v1/forecast?latitude=" + CADRE_LAT + "&longitude=" + CADRE_LON +
   "&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
   "&minutely_15=precipitation&forecast_minutely_15=12" +
   "&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
@@ -112,37 +109,7 @@ var MARINE_URL = "https://marine-api.open-meteo.com/v1/marine?latitude=" + SEA_L
   "&current=wave_height,wave_direction,wave_period,sea_surface_temperature&timezone=Europe%2FParis";
 var REFRESH_MIN = 10;
 
-/* ---------- thème jour/nuit auto (lever/coucher du soleil) ---------- */
-function sunTimes(date, lat, lon) {
-  var rad = Math.PI / 180, deg = 180 / Math.PI;
-  var start = new Date(date.getFullYear(), 0, 0);
-  var N = Math.floor((date - start) / 86400000);
-  function calc(isRise) {
-    var lngHour = lon / 15, t = N + ((isRise ? 6 : 18) - lngHour) / 24;
-    var M = (0.9856 * t) - 3.289;
-    var L = M + (1.916 * Math.sin(rad * M)) + (0.020 * Math.sin(rad * 2 * M)) + 282.634;
-    L = (L % 360 + 360) % 360;
-    var RA = deg * Math.atan(0.91764 * Math.tan(rad * L));
-    RA = (RA % 360 + 360) % 360;
-    RA = (RA + (Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90)) / 15;
-    var sinDec = 0.39782 * Math.sin(rad * L), cosDec = Math.cos(Math.asin(sinDec));
-    var cosH = (Math.cos(rad * 90.833) - (sinDec * Math.sin(rad * lat))) / (cosDec * Math.cos(rad * lat));
-    if (cosH > 1 || cosH < -1) return null;
-    var H = (isRise ? 360 - deg * Math.acos(cosH) : deg * Math.acos(cosH)) / 15;
-    var UT = ((H + RA - (0.06571 * t) - 6.622) % 24 + 24) % 24;
-    var d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0));
-    d.setUTCMinutes(Math.round(UT * 60));
-    return d;
-  }
-  return { rise: calc(true), set: calc(false) };
-}
-function currentTheme() {
-  var ov = (location.search.match(/theme=(light|dark)/) || [])[1];
-  if (ov) return ov;
-  var now = new Date(), s = sunTimes(now, LAT, LON);
-  if (!s.rise || !s.set) { var h = now.getHours(); return (h >= 8 && h < 20) ? "light" : "dark"; }
-  return (now >= s.rise && now < s.set) ? "light" : "dark";
-}
+/* thème jour/nuit : voir common.js */
 var PAL = {
   light: { ring:"#d5dce6", tick:"#b7c2d2", lbl:"#55657f", center:"#f7f9fb", rainoff:"#d5dce6",
            rainon:"#2c5aa0", raintext:"#6b7a92", calm:"#55657f", w2:"#2c5aa0", w3:"#e08a1e", w4:"#d6403a" },
@@ -150,17 +117,9 @@ var PAL = {
            rainon:"#7cc4d6", raintext:"#7f9ba3", calm:"#9fb8be", w2:"#7cc4d6", w3:"#f2b544", w4:"#e86a5a" }
 };
 function C(k) { return PAL[currentTheme()][k]; }
-function applyTheme() { document.documentElement.setAttribute("data-theme", currentTheme()); }
 
 /* ---------- utilitaires ---------- */
-function pad(n) { return n < 10 ? "0" + n : "" + n; }
-function hhmm(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
-function el(id) { return document.getElementById(id); }
 function fr(n, d) { return n.toFixed(d).replace(".", ","); }
-function parseLocal(s) { // "2026-10-11T15:30" en heure locale
-  var p = s.split(/[-T:]/);
-  return new Date(+p[0], +p[1] - 1, +p[2], +p[3], +p[4]);
-}
 var DIRS = ["nord", "nord-est", "est", "sud-est", "sud", "sud-ouest", "ouest", "nord-ouest"];
 var ABBR = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
 function deDir(deg) { var n = DIRS[dirIndex(deg)]; return (n === "est" || n === "ouest" ? "de l'" : "du ") + n; }
@@ -269,8 +228,7 @@ function renderHours(now) {
 }
 
 function render() {
-  applyTheme();
-  if (!D) return;
+  if (!D || !D.forecast) return;
   var now = new Date(), c = D.forecast.current, kmh = Math.round(c.wind_speed_10m), dir = c.wind_direction_10m;
   var knv = c.wind_speed_10m / 1.852;
   renderRose(dir, knv);
@@ -281,70 +239,27 @@ function render() {
   var b = beaufort(knv);
   el("beaufort").innerHTML = "Force " + b + ", " + BFT_NAMES[b];
 
-  var m = D.marine.current;
-  el("wave").innerHTML = fr(m.wave_height, 1) + "<small>m</small>";
-  el("waveLbl").innerHTML = "vagues venant " + deDir(m.wave_direction);
-  el("period").innerHTML = Math.round(m.wave_period) + "<small>s</small>";
-  el("sst").innerHTML = Math.round(m.sea_surface_temperature) + "<small>°C</small>";
+  var m = (D.marine && D.marine.current) || {};   /* la mer peut manquer : on affiche « – » */
+  el("wave").innerHTML = (m.wave_height != null ? fr(m.wave_height, 1) : "–") + "<small>m</small>";
+  el("waveLbl").innerHTML = m.wave_direction != null ? "vagues venant " + deDir(m.wave_direction) : "état de la mer indisponible";
+  el("period").innerHTML = (m.wave_period != null ? Math.round(m.wave_period) : "–") + "<small>s</small>";
+  el("sst").innerHTML = (m.sea_surface_temperature != null ? Math.round(m.sea_surface_temperature) : "–") + "<small>°C</small>";
 
   renderRain(now); renderHours(now);
   el("src").innerHTML = OFFLINE_T ? "⚠ Hors ligne · maj " + hhmm(new Date(OFFLINE_T)) : (USE_LIVE ? "Mis à jour à " + hhmm(lastLoad) : "Données simulées (démo)");
 }
 
-var OFFLINE_T = 0;
-function cput(k, s) { try { localStorage.setItem("cad_" + k, '{"t":' + Date.now() + ',"s":' + JSON.stringify(s) + '}'); } catch (e) {} }
-function cget(k) { try { var r = localStorage.getItem("cad_" + k); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
-function getJSON(key, url, cb) {
-  var x = new XMLHttpRequest();
-  try { x.open("GET", url); } catch (e) {}
-  x.timeout = 12000;
-  function fb() { var c = cget(key); if (c) { try { cb(JSON.parse(c.s), true, c.t); } catch (e) {} } }
-  x.onload = function () { if (x.status === 200) { try { var d = JSON.parse(x.responseText); cput(key, x.responseText); cb(d, false, Date.now()); return; } catch (e) {} } fb(); };
-  x.onerror = fb; x.ontimeout = fb;
-  try { x.send(); } catch (e) { fb(); }
-}
-
+var OFFLINE_T = 0, OFF_F = 0, OFF_M = 0;
+/* les deux requêtes partent en parallèle : si l'une échoue, l'autre s'affiche quand même */
 function load() {
   if (!USE_LIVE) { D = mock(); lastLoad = new Date(); render(); return; }
-  getJSON("mm_forecast", FORECAST_URL, function (f, fs, ft) {
-    getJSON("mm_marine", MARINE_URL, function (m, ms, mt) {
-      D = { forecast: f, marine: m };
-      var a = fs ? ft : 0, b = ms ? mt : 0;
-      OFFLINE_T = (a || b) ? Math.max(a, b) : 0;
-      lastLoad = new Date(); render();
-    });
-  });
+  D = D || {};
+  function done() { OFFLINE_T = (OFF_F || OFF_M) ? Math.max(OFF_F, OFF_M) : 0; lastLoad = new Date(); render(); }
+  jget("mm_forecast", FORECAST_URL, function (f, stale, t) { D.forecast = f; OFF_F = stale ? t : 0; done(); });
+  jget("mm_marine", MARINE_URL, function (m, stale, t) { D.marine = m; OFF_M = stale ? t : 0; done(); });
 }
 
-function fit() {
-  var s = Math.min(window.innerWidth / 1280, window.innerHeight / 800), st = el("stage").style;
-  st.webkitTransform = st.transform = "scale(" + s + ")";
-  st.left = ((window.innerWidth - 1280 * s) / 2) + "px";
-  st.top = ((window.innerHeight - 800 * s) / 2) + "px";
-}
-window.onresize = fit; fit();
-applyTheme();
-
-function tick() { render(); setTimeout(tick, 60000 - (Date.now() % 60000) + 50); }
-load(); setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
-setInterval(load, REFRESH_MIN * 60000);
-</script>
-<script>
-/* eco CPU : la slide se met en pause quand le shell signale qu'elle n'est pas a l'ecran */
-(function(){
-  var ID_PAGE="meteo-marine";
-  var VISIBLE=true, T=null, h=document.documentElement;
-  window.CADRE_VISIBLE=function(){return VISIBLE;};
-  window.addEventListener("message",function(e){
-    if(!e.data||e.data.type!=="actif")return;
-    var vis=e.data.value===ID_PAGE;
-    if(vis===VISIBLE&&!(vis&&T))return;
-    VISIBLE=vis; if(T){clearTimeout(T);T=null;}
-    if(!vis){ T=setTimeout(function(){ if(!VISIBLE) h.className+=" cachee"; },700); return; }
-    h.className=h.className.replace(/\s*\bcachee\b/g,"");
-    if(typeof window.onCadreVisible==="function") setTimeout(function(){ if(VISIBLE) window.onCadreVisible(); },700);
-  });
-})();
+cadreSlide("meteo-marine", { render: render, load: load, refreshMin: REFRESH_MIN });
 </script>
 </body>
 </html>

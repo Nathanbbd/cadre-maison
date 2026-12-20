@@ -63,9 +63,6 @@
 
   #credit { position: absolute; left: 56px; bottom: 14px; font-size: 13px; color: var(--faint2); }
   #updated { position: absolute; right: 56px; bottom: 14px; font-size: 13px; color: var(--faint2); }
-  /* eco CPU : animations en pause quand la slide est hors ecran */
-  html.cachee *, html.cachee *:before, html.cachee *:after {
-    -webkit-animation-play-state: paused !important; animation-play-state: paused !important; }
 </style>
 </head>
 <body>
@@ -94,48 +91,13 @@
   <div id="updated"></div>
 </div>
 
+<script src="common.js"></script>
 <script>
 var DATA_URL = "https://maree.boisbourdinnathande.workers.dev/";
 var REFRESH_DATA_MIN = 30;
 var DAYS_SHOWN = 6;
-var LAT = 47.1375, LON = -2.1876;
 
-/* ---------- thème jour/nuit auto (lever/coucher du soleil) ---------- */
-function sunTimes(date, lat, lon) {
-  var rad = Math.PI / 180, deg = 180 / Math.PI;
-  var start = new Date(date.getFullYear(), 0, 0);
-  var N = Math.floor((date - start) / 86400000);
-  function calc(isRise) {
-    var lngHour = lon / 15;
-    var t = N + ((isRise ? 6 : 18) - lngHour) / 24;
-    var M = (0.9856 * t) - 3.289;
-    var L = M + (1.916 * Math.sin(rad * M)) + (0.020 * Math.sin(rad * 2 * M)) + 282.634;
-    L = (L % 360 + 360) % 360;
-    var RA = deg * Math.atan(0.91764 * Math.tan(rad * L));
-    RA = (RA % 360 + 360) % 360;
-    RA = RA + (Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90);
-    RA = RA / 15;
-    var sinDec = 0.39782 * Math.sin(rad * L);
-    var cosDec = Math.cos(Math.asin(sinDec));
-    var cosH = (Math.cos(rad * 90.833) - (sinDec * Math.sin(rad * lat))) / (cosDec * Math.cos(rad * lat));
-    if (cosH > 1 || cosH < -1) return null;
-    var H = isRise ? 360 - deg * Math.acos(cosH) : deg * Math.acos(cosH);
-    H = H / 15;
-    var T = H + RA - (0.06571 * t) - 6.622;
-    var UT = ((T - lngHour) % 24 + 24) % 24;
-    var d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0));
-    d.setUTCMinutes(Math.round(UT * 60));
-    return d;
-  }
-  return { rise: calc(true), set: calc(false) };
-}
-function currentTheme() {
-  var ov = (location.search.match(/theme=(light|dark)/) || [])[1];
-  if (ov) return ov;  /* ?theme=light ou ?theme=dark pour prévisualiser */
-  var now = new Date(), s = sunTimes(now, LAT, LON);
-  if (!s.rise || !s.set) { var h = now.getHours(); return (h >= 8 && h < 20) ? "light" : "dark"; }
-  return (now >= s.rise && now < s.set) ? "light" : "dark";
-}
+/* thème jour/nuit : voir common.js */
 var PAL = {
   dark:  { sand:"#d9c9a3", water:"#2e6f86", wave:"#7cc4d6", grid:"#ffffff", gridOp:"0.06",
            ink:"#eef3f1", muted:"#9fb8be", faint:"#7f9ba3", gold:"#f2b544", panel:"#0f2a36" },
@@ -143,15 +105,11 @@ var PAL = {
            ink:"#14254a", muted:"#55657f", faint:"#6b7a92", gold:"#e08a1e", panel:"#f7f9fb" }
 };
 function C(k) { return PAL[currentTheme()][k]; }
-function applyTheme() { document.documentElement.setAttribute("data-theme", currentTheme()); }
 
 /* ---------- utilitaires ---------- */
 var JOURS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
-function pad(n) { return n < 10 ? "0" + n : "" + n; }
-function hhmm(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
 function fr(n, dec) { return n.toFixed(dec).replace(".", ","); }
 function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
-function el(id) { return document.getElementById(id); }
 
 function flatten(payload) {
   var out = [];
@@ -317,7 +275,6 @@ function renderDays(now) {
 }
 
 function render() {
-  applyTheme();
   if (!EXT.length) return;
   var now = new Date();
   renderTop(now); renderCurve(now); renderDays(now);
@@ -325,59 +282,14 @@ function render() {
 }
 
 var OFFLINE_T = 0;
-function cput(k, s) { try { localStorage.setItem("cad_" + k, '{"t":' + Date.now() + ',"s":' + JSON.stringify(s) + '}'); } catch (e) {} }
-function cget(k) { try { var r = localStorage.getItem("cad_" + k); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
 function load() {
   if (!DATA_URL) { EXT = flatten(mockPayload()); lastLoad = new Date(); render(); return; }
-  var xhr = new XMLHttpRequest();
-  xhr.open("GET", DATA_URL);
-  xhr.timeout = 15000;
-  function fb() {
-    var c = cget("mar_data");
-    if (c) { try { EXT = flatten(JSON.parse(c.s)); OFFLINE_T = c.t; render(); } catch (e) {} }
-    if (!EXT.length) setTimeout(load, 60000);
-  }
-  xhr.onload = function () {
-    if (xhr.status === 200) {
-      try { cput("mar_data", xhr.responseText); EXT = flatten(JSON.parse(xhr.responseText)); OFFLINE_T = 0; lastLoad = new Date(); render(); return; } catch (e) {}
-    }
-    fb();
-  };
-  xhr.onerror = fb;
-  xhr.ontimeout = fb;
-  xhr.send();
-}
-
-function fit() {
-  var s = Math.min(window.innerWidth / 1280, window.innerHeight / 800);
-  var st = el("stage").style;
-  st.webkitTransform = st.transform = "scale(" + s + ")";
-  st.left = ((window.innerWidth - 1280 * s) / 2) + "px";
-  st.top = ((window.innerHeight - 800 * s) / 2) + "px";
-}
-window.onresize = fit; fit();
-
-applyTheme();
-load();
-setInterval(render, 60000);
-setInterval(load, REFRESH_DATA_MIN * 60000);
-</script>
-<script>
-/* eco CPU : la slide se met en pause quand le shell signale qu'elle n'est pas a l'ecran */
-(function(){
-  var ID_PAGE="marees";
-  var VISIBLE=true, T=null, h=document.documentElement;
-  window.CADRE_VISIBLE=function(){return VISIBLE;};
-  window.addEventListener("message",function(e){
-    if(!e.data||e.data.type!=="actif")return;
-    var vis=e.data.value===ID_PAGE;
-    if(vis===VISIBLE&&!(vis&&T))return;
-    VISIBLE=vis; if(T){clearTimeout(T);T=null;}
-    if(!vis){ T=setTimeout(function(){ if(!VISIBLE) h.className+=" cachee"; },700); return; }
-    h.className=h.className.replace(/\s*\bcachee\b/g,"");
-    if(typeof window.onCadreVisible==="function") setTimeout(function(){ if(VISIBLE) window.onCadreVisible(); },700);
+  jget("mar_data", DATA_URL, function (p, stale, t) {
+    EXT = flatten(p); OFFLINE_T = stale ? t : 0; if (!stale) lastLoad = new Date(); render();
   });
-})();
+}
+
+cadreSlide("marees", { render: render, load: load, refreshMin: REFRESH_DATA_MIN });
 </script>
 </body>
 </html>
