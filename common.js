@@ -132,3 +132,29 @@ function cadreSlide(id, opts) {
   })();
   setInterval(function () { if (visible) doLoad(); }, refreshMs);
 }
+
+/* ---------- marées (format du Worker maree) ----------
+   tideExtrema(payload) → [{type:"PM"|"BM", height, coef, date}] trié
+   tideHeight(ext, date) → hauteur d'eau estimée (interpolation en cosinus), ou null */
+function tideExtrema(payload) {
+  var out = [];
+  for (var i = 0; i < payload.data.length; i++) {
+    var day = payload.data[i];
+    for (var j = 0; j < day.extrema.length; j++) {
+      var e = day.extrema[j];
+      out.push({ type: e.type, height: e.height, coef: e.coef, date: parseLocal(day.date + "T" + e.time) });
+    }
+  }
+  out.sort(function (a, b) { return a.date - b.date; });
+  return out;
+}
+function tideHeight(ext, t) {
+  for (var i = 0; i < ext.length - 1; i++) {
+    var a = ext[i], b = ext[i + 1];
+    if (t >= a.date && t <= b.date) {
+      var f = (t - a.date) / (b.date - a.date);
+      return a.height + (b.height - a.height) * (1 - Math.cos(Math.PI * f)) / 2;
+    }
+  }
+  return null;
+}
