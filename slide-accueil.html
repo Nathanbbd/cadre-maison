@@ -92,9 +92,6 @@
   #tideTrend b { color: var(--ink); font-weight: 700; }
   #tideCurve { -webkit-flex: 1; flex: 1; margin-top: 8px; min-height: 0; }
   #tideCurve svg { width: 100%; height: 100%; display: block; }
-  /* eco CPU : animations en pause quand la slide est hors ecran */
-  html.cachee *, html.cachee *:before, html.cachee *:after {
-    -webkit-animation-play-state: paused !important; animation-play-state: paused !important; }
 </style>
 </head>
 <body>
@@ -133,47 +130,17 @@
   </div>
 </div>
 
+<script src="common.js"></script>
 <script>
-var LAT = 47.1375, LON = -2.1876;
 var TIDES_URL = "https://maree.boisbourdinnathande.workers.dev/";
 var THERMO_URL = "";   /* Worker Tuya maison (vide = fausses valeurs) */
 var ADMIN_URL = "https://cadre-adminlpl.boisbourdinnathande.workers.dev";
 var REFRESH_MIN = 15;
 
-function el(id) { return document.getElementById(id); }
-function pad(n) { return n < 10 ? "0" + n : "" + n; }
-function hhmm(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
 var JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 
-/* ---------- thème (auto lever/coucher) ---------- */
-function sunTimes(date, lat, lon) {
-  var rad = Math.PI / 180, deg = 180 / Math.PI;
-  var start = new Date(date.getFullYear(), 0, 0);
-  var N = Math.floor((date - start) / 86400000);
-  function calc(isRise) {
-    var lngHour = lon / 15, t = N + ((isRise ? 6 : 18) - lngHour) / 24;
-    var M = (0.9856 * t) - 3.289;
-    var L = M + (1.916 * Math.sin(rad * M)) + (0.020 * Math.sin(rad * 2 * M)) + 282.634; L = (L % 360 + 360) % 360;
-    var RA = deg * Math.atan(0.91764 * Math.tan(rad * L)); RA = (RA % 360 + 360) % 360;
-    RA = (RA + (Math.floor(L / 90) * 90 - Math.floor(RA / 90) * 90)) / 15;
-    var sinDec = 0.39782 * Math.sin(rad * L), cosDec = Math.cos(Math.asin(sinDec));
-    var cosH = (Math.cos(rad * 90.833) - (sinDec * Math.sin(rad * lat))) / (cosDec * Math.cos(rad * lat));
-    if (cosH > 1 || cosH < -1) return null;
-    var H = (isRise ? 360 - deg * Math.acos(cosH) : deg * Math.acos(cosH)) / 15;
-    var UT = ((H + RA - (0.06571 * t) - 6.622) % 24 + 24) % 24;
-    var d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0));
-    d.setUTCMinutes(Math.round(UT * 60)); return d;
-  }
-  return { rise: calc(true), set: calc(false) };
-}
-function currentTheme() {
-  var ov = (location.search.match(/theme=(light|dark)/) || [])[1]; if (ov) return ov;
-  var now = new Date(), s = sunTimes(now, LAT, LON);
-  if (!s.rise || !s.set) { var h = now.getHours(); return (h >= 8 && h < 20) ? "light" : "dark"; }
-  return (now >= s.rise && now < s.set) ? "light" : "dark";
-}
-function applyTheme() { document.documentElement.setAttribute("data-theme", currentTheme()); }
+/* thème (auto lever/coucher) : voir common.js */
 function C(k) {
   var P = { light: { sun:"#e08a1e", cloud:"#8fa0b5", rain:"#2c5aa0", snow:"#6b7a92", moon:"#c9a227" },
             dark:  { sun:"#f2b544", cloud:"#8597a6", rain:"#7cc4d6", snow:"#dfeaee", moon:"#e8dfae" } };
@@ -343,19 +310,19 @@ function renderTides() {
   el("tideCurve").innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">' + s + '</svg>';
 }
 
-function render() { applyTheme(); renderWeather(); renderThermos(); renderTides(); }
+function render() { renderWeather(); renderThermos(); renderTides(); }
 
 /* ---------- chargement ---------- */
 function buildCols(j) {
   var H = j.hourly, now = new Date(), i, idx = -1;
-  for (i = 0; i < H.time.length; i++) { var d = new Date(H.time[i]); if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate() && d.getHours() === now.getHours()) { idx = i; break; } }
+  for (i = 0; i < H.time.length; i++) { var d = parseLocal(H.time[i]); if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate() && d.getHours() === now.getHours()) { idx = i; break; } }
   if (idx < 0) idx = 0;
-  var sr = (j.daily && j.daily.sunrise) ? new Date(j.daily.sunrise[0]).getTime() : 0;
-  var ss = (j.daily && j.daily.sunset) ? new Date(j.daily.sunset[0]).getTime() : 0;
+  var sr = (j.daily && j.daily.sunrise) ? parseLocal(j.daily.sunrise[0]).getTime() : 0;
+  var ss = (j.daily && j.daily.sunset) ? parseLocal(j.daily.sunset[0]).getTime() : 0;
   var cols = [];
   for (var k = 0; k < 5; k++) {
     var p = idx + k * 2; if (p >= H.time.length) break;
-    var dt = new Date(H.time[p]), tm = dt.getTime();
+    var dt = parseLocal(H.time[p]), tm = dt.getTime();
     cols.push({ label: dt.getHours() + " h", code: H.weather_code[p], temp: H.temperature_2m[p], night: (sr && ss) ? (tm < sr || tm >= ss) : (dt.getHours() < 7 || dt.getHours() >= 20) });
   }
   return cols;
@@ -363,7 +330,7 @@ function buildCols(j) {
 function rainHint(j) {
   var H = j.hourly, now = new Date(), nowH = now.getHours();
   for (var k = 0; k < H.time.length; k++) {
-    var d = new Date(H.time[k]);
+    var d = parseLocal(H.time[k]);
     if (d.getDate() !== now.getDate() || d.getMonth() !== now.getMonth()) continue;
     if (d.getHours() < nowH) continue;
     var prob = H.precipitation_probability ? H.precipitation_probability[k] : null, pr = H.precipitation ? H.precipitation[k] : 0;
@@ -375,19 +342,8 @@ function rainHint(j) {
 var offWe = 0, offTi = 0;
 function offT() { return (offWe || offTi) ? Math.max(offWe, offTi) : 0; }
 function setOffline() { var ot = offT(), b = el("offline"); if (!b) return; if (ot) { b.textContent = "⚠ Hors ligne · maj " + hhmm(new Date(ot)); b.style.display = "block"; } else b.style.display = "none"; }
-function cput(k, s) { try { localStorage.setItem("cad_" + k, '{"t":' + Date.now() + ',"s":' + JSON.stringify(s) + '}'); } catch (e) {} }
-function cget(k) { try { var r = localStorage.getItem("cad_" + k); return r ? JSON.parse(r) : null; } catch (e) { return null; } }
-function jget(key, url, ok) {
-  var x = new XMLHttpRequest();
-  try { x.open("GET", url); } catch (e) {}
-  x.timeout = 12000;
-  function fb() { var c = cget(key); if (c) { try { ok(JSON.parse(c.s), true, c.t); } catch (e) {} } }
-  x.onload = function () { if (x.status === 200) { try { var d = JSON.parse(x.responseText); cput(key, x.responseText); ok(d, false, Date.now()); return; } catch (e) {} } fb(); };
-  x.onerror = fb; x.ontimeout = fb;
-  try { x.send(); } catch (e) { fb(); }
-}
 function loadWeather() {
-  var url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
+  var url = "https://api.open-meteo.com/v1/forecast?latitude=" + CADRE_LAT + "&longitude=" + CADRE_LON +
     "&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,precipitation_probability,precipitation" +
     "&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=Europe%2FParis&forecast_days=1";
   jget("acc_weather", url, function (j, stale, t) {
@@ -426,14 +382,6 @@ function loadNote() {
 }
 function loadAll() { loadWeather(); loadTides(); loadThermos(); loadNote(); }
 
-function fit() {
-  var s = Math.min(window.innerWidth / 1280, window.innerHeight / 800), st = el("stage").style;
-  st.webkitTransform = st.transform = "scale(" + s + ")";
-  st.left = ((window.innerWidth - 1280 * s) / 2) + "px";
-  st.top = ((window.innerHeight - 800 * s) / 2) + "px";
-}
-window.onresize = fit; fit(); applyTheme();
-
 /* clic → navigue vers la bonne slide (via le shell parent) */
 (function () {
   function go(name) { try { if (window.parent && window.parent.goSlideName) window.parent.goSlideName(name); } catch (e) {} }
@@ -442,29 +390,9 @@ window.onresize = fit; fit(); applyTheme();
   if (t) t.onclick = function () { go("marees"); };
 })();
 
-render();
-loadAll();
-function tick() { render(); setTimeout(tick, 60000 - (Date.now() % 60000) + 50); }
-setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
-setInterval(loadAll, REFRESH_MIN * 60000);
-setInterval(loadNote, 60000);
-</script>
-<script>
-/* eco CPU : la slide se met en pause quand le shell signale qu'elle n'est pas a l'ecran */
-(function(){
-  var ID_PAGE="accueil";
-  var VISIBLE=true, T=null, h=document.documentElement;
-  window.CADRE_VISIBLE=function(){return VISIBLE;};
-  window.addEventListener("message",function(e){
-    if(!e.data||e.data.type!=="actif")return;
-    var vis=e.data.value===ID_PAGE;
-    if(vis===VISIBLE&&!(vis&&T))return;
-    VISIBLE=vis; if(T){clearTimeout(T);T=null;}
-    if(!vis){ T=setTimeout(function(){ if(!VISIBLE) h.className+=" cachee"; },700); return; }
-    h.className=h.className.replace(/\s*\bcachee\b/g,"");
-    if(typeof window.onCadreVisible==="function") setTimeout(function(){ if(VISIBLE) window.onCadreVisible(); },700);
-  });
-})();
+cadreSlide("accueil", { render: render, load: loadAll, refreshMin: REFRESH_MIN });
+/* le mot de la maison change plus souvent : toutes les minutes, si la slide est à l'écran */
+setInterval(function () { if (CADRE_VISIBLE()) loadNote(); }, 60000);
 </script>
 </body>
 </html>
