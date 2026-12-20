@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marchés et sorties</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0c2430; --panel:#0f2a36; --card:#133443; --ink:#eef3f1; --muted:#9fb8be; --faint:#7f9ba3; --faint2:#5f7f89;
+    --line:#23495a; --accent:#7cc4d6; --market:#6fbf73; --marketbg:rgba(111,191,115,0.14); --gold:#f2b544;
+  }
+  :root[data-theme="light"] {
+    --bg:#f2f6fb; --panel:#ffffff; --card:#f4f7fb; --ink:#14254a; --muted:#55657f; --faint:#6b7a92; --faint2:#8b97aa;
+    --line:#dde4ee; --accent:#2c5aa0; --market:#2e8b57; --marketbg:rgba(46,139,87,0.10); --gold:#e08a1e;
+  }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  body { font-family: "Barlow", "Roboto", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  #stage { position: absolute; left: 0; top: 0; width: 1280px; height: 800px; background: var(--bg);
+           -webkit-transform-origin: 0 0; transform-origin: 0 0; -webkit-box-sizing: border-box; box-sizing: border-box; padding: 36px 48px; }
+  .cond { font-family: "Barlow Condensed", "Roboto Condensed", "Arial Narrow", sans-serif; }
+
+  #head { display: -webkit-flex; display: flex; -webkit-align-items: flex-end; align-items: flex-end; }
+  #title { -webkit-flex: 1; flex: 1; font-size: 48px; font-weight: 700; line-height: 1; }
+  #date { font-size: 24px; color: var(--muted); padding-bottom: 4px; }
+
+  #cols { display: -webkit-flex; display: flex; margin-top: 26px; }
+  #mk { width: 420px; -webkit-flex: none; flex: none; margin-right: 36px; }
+  #out { -webkit-flex: 1; flex: 1; min-width: 0; }
+  .lbl { font-size: 16px; letter-spacing: 1px; color: var(--faint); text-transform: uppercase; font-weight: 700; margin-bottom: 10px; }
+  .lbl2 { margin-top: 22px; }
+
+  .m { background: var(--marketbg); border-radius: 14px; padding: 12px 16px; margin-bottom: 9px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .m.done { opacity: 0.45; }
+  .mT { width: 84px; margin-right: 8px; -webkit-flex: none; flex: none; font-size: 26px; font-weight: 700; color: var(--market); }
+  .mN { font-size: 22px; font-weight: 600; line-height: 1.15; }
+  .mC { font-size: 17px; color: var(--muted); margin-top: 2px; }
+  .ms { font-size: 19px; color: var(--muted); padding: 4px 2px; }
+  .ms b { color: var(--ink); }
+
+  .e { border-bottom: 1px solid var(--line); padding: 12px 0; display: -webkit-flex; display: flex; }
+  .e:first-of-type { padding-top: 2px; }
+  .eD { width: 112px; -webkit-flex: none; flex: none; }
+  .eDay { font-size: 15px; font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: 0.5px; }
+  .eTime { font-size: 26px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .eB { -webkit-flex: 1; flex: 1; min-width: 0; }
+  .eN { font-size: 23px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .eC { font-size: 17px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty { font-size: 21px; color: var(--muted); padding: 10px 0; }
+
+  #foot { position: absolute; left: 48px; right: 48px; bottom: 16px; font-size: 13px; color: var(--faint2); }
+  #foot span { float: right; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="head"><div id="title">Marchés &amp; sorties</div><div id="date"></div></div>
+  <div id="cols">
+    <div id="mk"><div class="lbl" id="mkLbl">Marchés aujourd'hui</div><div id="mkList"></div><div class="lbl lbl2" id="mk2Lbl"></div><div id="mk2List"></div></div>
+    <div id="out"><div class="lbl">À faire dans le coin</div><div id="outList"></div></div>
+  </div>
+  <div id="foot">Agenda : DATAtourisme (offices de tourisme). Horaires indicatifs, à vérifier auprès des organisateurs.<span id="src"></span></div>
+</div>
+
+<script src="common.js"></script>
+<script>
+var AGENDA_URL = "https://agenda-plaine.boisbourdinnathande.workers.dev/";
+var REFRESH_MIN = 60;
+var MAX_OUT = 7;           /* nombre de sorties affichées */
+var MARKET_END_H = 13;     /* un marché du matin est considéré fini après 13 h */
+
+var JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+var JOURS_C = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+var EXCLUDE = /\bmenus?\b|brunch|à emporter|vide resto/i;   /* menus de restaurants */
+var MARKET = /^march[ée]s?(\s|$)/i;
+
+var EVENTS = null, OFF = 0, UPD = null;
+
+function esc(s) { return String(s || "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function nice(t) { if (t === t.toUpperCase()) { t = t.toLowerCase(); t = t.charAt(0).toUpperCase() + t.slice(1); } return t; }
+function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function hm(t) { return t ? t.replace(":", "h") : ""; }
+
+function marketsOn(day) {
+  var out = [];
+  for (var i = 0; i < EVENTS.length; i++) { var e = EVENTS[i]; if (e.market && e.start <= day && (e.end || e.start) >= day) out.push(e); }
+  out.sort(function (a, b) { return (a.time || "") < (b.time || "") ? -1 : 1; });
+  return out;
+}
+function marketHtml(list, now, isToday) {
+  var h = "";
+  for (var i = 0; i < list.length && i < 5; i++) {
+    var e = list[i], done = isToday && now.getHours() >= MARKET_END_H && (!e.time || +e.time.slice(0, 2) < 12);
+    h += '<div class="m' + (done ? " done" : "") + '"><div class="mT cond">' + esc(hm(e.time)) + '</div><div><div class="mN">' + esc(nice(e.title)) +
+         '</div><div class="mC">' + esc(e.city) + (done ? " · terminé" : "") + '</div></div></div>';
+  }
+  return h;
+}
+
+function render() {
+  var now = new Date();
+  el("date").innerHTML = JOURS[now.getDay()] + " " + now.getDate() + " " + MOIS[now.getMonth()];
+  if (!EVENTS) { el("mkList").innerHTML = '<div class="empty">Chargement…</div>'; el("outList").innerHTML = ""; return; }
+
+  var today = iso(now), tomorrow = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+
+  /* --- marchés : aujourd'hui, puis demain (ou le prochain jour de marché) --- */
+  var mt = marketsOn(today);
+  el("mkList").innerHTML = mt.length ? marketHtml(mt, now, true) : '<div class="ms">Pas de marché aujourd\'hui.</div>';
+  var nextDay = null, nd = null;
+  for (var k = 1; k <= 7 && !nextDay; k++) {
+    var dd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k), ds = iso(dd);
+    if (marketsOn(ds).length) { nextDay = ds; nd = dd; }
+  }
+  if (nextDay) {
+    el("mk2Lbl").innerHTML = nextDay === tomorrow ? "Demain" : JOURS[nd.getDay()] + " " + nd.getDate();
+    el("mk2List").innerHTML = marketHtml(marketsOn(nextDay).slice(0, 3), now, false);
+  } else { el("mk2Lbl").innerHTML = ""; el("mk2List").innerHTML = ""; }
+
+  /* --- sorties : celles d'aujourd'hui pas encore passées, puis les jours suivants --- */
+  var nowHM = pad(now.getHours()) + ":" + pad(now.getMinutes()), out = [];
+  for (var i = 0; i < EVENTS.length && out.length < MAX_OUT; i++) {
+    var e = EVENTS[i];
+    if (e.market) continue;
+    var day = e.start < today ? today : e.start;
+    if (day === today && e.time && e.start === today && e.time < nowHM) continue;   /* déjà commencé aujourd'hui */
+    out.push({ e: e, day: day });
+  }
+  if (!out.length) { el("outList").innerHTML = '<div class="empty">Rien de prévu ces prochains jours.</div>'; }
+  else {
+    var h = "";
+    for (var j = 0; j < out.length; j++) {
+      var o = out[j], p = o.day.split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]);
+      var dl = o.day === today ? "Aujourd'hui" : (o.day === tomorrow ? "Demain" : JOURS_C[d.getDay()] + " " + d.getDate());
+      var multi = o.e.start < today ? "En cours" : "";
+      h += '<div class="e"><div class="eD"><div class="eDay">' + esc(multi || dl) + '</div><div class="eTime cond">' + esc(hm(o.e.time)) + '</div></div>' +
+           '<div class="eB"><div class="eN">' + esc(nice(o.e.title)) + '</div><div class="eC">' + esc(o.e.city) + (o.e.place ? " · " + esc(o.e.place) : "") + '</div></div></div>';
+    }
+    el("outList").innerHTML = h;
+  }
+  el("src").innerHTML = OFF ? "⚠ Hors ligne · agenda du " + hhmm(new Date(OFF)) : (UPD ? "Maj " + hhmm(UPD) : "");
+}
+
+function load() {
+  jget("sor_events", AGENDA_URL, function (d, stale, t) {
+    var list = [], src = d.events || [];
+    for (var i = 0; i < src.length; i++) {
+      var e = src[i];
+      if (EXCLUDE.test(e.title)) continue;
+      e.market = MARKET.test(e.title);
+      list.push(e);
+    }
+    list.sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : ((a.time || "") < (b.time || "") ? -1 : 1); });
+    EVENTS = list; OFF = stale ? t : 0; UPD = new Date(t); render();
+  });
+}
+
+cadreSlide("sorties", { render: render, load: load, refreshMin: REFRESH_MIN });
+</script>
+</body>
+</html>
