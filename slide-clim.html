@@ -89,13 +89,17 @@ var SNOW='<svg viewBox="0 0 24 24"><path class="ic" d="M12 2v20M3.3 7l17.4 10M20
 
 var STATE = {};   /* { cuisine:{on,set,mode,detect,online}, ... } */
 var OFFLINE = false;
+var pendingSet = {};  /* consigne en cours de reglage, pas encore envoyee */
+var setTimer = {};    /* minuteur de temporisation par clim */
+var SET_DELAY = 1000; /* on attend 1 s apres le dernier appui avant d'envoyer */
 
 function esc(x){ return (""+x).replace(/[<>&]/g, function(m){ return {"<":"&lt;",">":"&gt;","&":"&amp;"}[m]; }); }
 
 function card(name){
   var s = STATE[name] || {};
   var dead = s.online === false || s.on === undefined;
-  var on = !!s.on, mode = s.mode || "hot", set = (s.set !== undefined ? s.set : "--");
+  var on = !!s.on, mode = s.mode || "hot";
+  var set = (pendingSet[name] !== undefined) ? pendingSet[name] : (s.set !== undefined ? s.set : "--");
   var cls = "c" + (dead ? " dead" : (on ? " on" : " off"));
   var h = '<div class="'+cls+'" data-clim="'+name+'">';
   h += '<div class="cTop"><div class="cN">'+esc(LABEL[name]||name)+'</div><div class="pw" data-act="power"><div class="k"></div></div></div>';
@@ -152,6 +156,50 @@ function send(name, patch){
   });
 }
 
+/* --- Consigne temporisee : on affiche tout de suite, on n'envoie qu'une
+       fois que les appuis se sont arretes (pas une commande par degre). --- */
+function scheduleSet(name){
+  if (setTimer[name]) clearTimeout(setTimer[name]);
+  setTimer[name] = setTimeout(function(){
+    setTimer[name] = null;
+    if (pendingSet[name] === undefined) return;
+    if (BUSY[name]) { scheduleSet(name); return; } /* clim occupee : on repousse */
+    sendSet(name, pendingSet[name]);
+  }, SET_DELAY);
+}
+function sendSet(name, v){
+  BUSY[name] = true;
+  jsonReq("POST", RELAY + "/api/set", { clim: name, set: v }, function(res){
+    BUSY[name] = false;
+    if (res) {
+      STATE[name] = res; OFFLINE = false;
+      if (pendingSet[name] === v) pendingSet[name] = undefined; /* confirme */
+    }
+    render();
+  });
+}
+
+/* --- Mode maison : Chaud/Froid s'applique a toutes les clims en marche. --- */
+function setModeAll(m){
+  for (var i=0;i<ORDER.length;i++){
+    var nm = ORDER[i], st = STATE[nm] || {};
+    if (st.online === false) continue;
+    if (st.mode === m) continue;
+    st.mode = m; STATE[nm] = st;
+    sendMode(nm, m);
+  }
+  render();
+}
+function sendMode(name, m){
+  if (BUSY[name]) { setTimeout(function(){ sendMode(name, m); }, 400); return; }
+  BUSY[name] = true;
+  jsonReq("POST", RELAY + "/api/set", { clim: name, mode: m }, function(res){
+    BUSY[name] = false;
+    if (res) { STATE[name] = res; OFFLINE = false; }
+    render();
+  });
+}
+
 el("stage").addEventListener("click", function(ev){
   var t = ev.target, btn = null, climEl = null;
   while (t && t !== this) {
@@ -162,18 +210,17 @@ el("stage").addEventListener("click", function(ev){
   if (!btn || !climEl) return;
   var name = climEl.getAttribute("data-clim"), act = btn.getAttribute("data-act");
   var s = STATE[name] || {};
-  if (s.online === false || BUSY[name]) return;
-  if (act === "power") { var nv = !s.on; s.on = nv; render(); send(name, { power: nv }); }
+  if (s.online === false) return;
+  if (act === "power") { if (BUSY[name]) return; var nv = !s.on; s.on = nv; render(); send(name, { power: nv }); }
   else if (act === "minus" || act === "plus") {
-    var cur = (s.set !== undefined ? s.set : 20);
-    var nxt = cur + (act === "plus" ? 1 : -1);
+    var base = (pendingSet[name] !== undefined) ? pendingSet[name] : (s.set !== undefined ? s.set : 20);
+    var nxt = base + (act === "plus" ? 1 : -1);
     if (nxt < TMIN) nxt = TMIN; if (nxt > TMAX) nxt = TMAX;
-    if (nxt === cur) return;
-    s.set = nxt; render(); send(name, { set: nxt });
+    if (nxt === base) return;
+    pendingSet[name] = nxt; render(); scheduleSet(name);   /* affiche tout de suite, envoie plus tard */
   }
   else if (act === "hot" || act === "cold") {
-    if (s.mode === act) return;
-    s.mode = act; render(); send(name, { mode: act });
+    setModeAll(act);   /* mode maison : toutes les clims */
   }
 });
 
