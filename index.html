@@ -78,11 +78,47 @@
   #blackTitle { font-size: 42px; font-weight: 600; color: #d6dee3; }
   #blackSub { font-size: 22px; color: #7c8b96; margin-top: 16px; }
   #blackClock { font-size: 72px; font-weight: 300; color: #243038; }
+
+  /* ---------- Réglages (toucher l'heure) ---------- */
+  #navClock { cursor: pointer; }
+  #settings { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 50; display: none;
+    background: rgba(0,0,0,0.55); -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
+  #settings.on { display: -webkit-flex; display: flex; }
+  #setBox { width: 1060px; max-height: 760px; box-sizing: border-box; padding: 26px 34px 24px; border-radius: 22px;
+    background: var(--navbg); color: var(--navink); box-shadow: 0 12px 40px rgba(0,0,0,0.35); }
+  #setHead { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-bottom: 14px; }
+  #setTitle { font-size: 34px; font-weight: 700; -webkit-flex: 1; flex: 1; }
+  #setNote { font-size: 16px; color: var(--navic); margin: -6px 0 12px; }
+  .sRow { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; padding: 9px 0; border-top: 1px solid var(--navsep); }
+  .sRow.off .sName, .sRow.off .sIc { opacity: 0.4; }
+  .sIc { width: 40px; height: 40px; margin-right: 14px; -webkit-flex: none; flex: none; }
+  .sIc svg { width: 40px; height: 40px; display: block; }
+  .sIc .ic { fill: none; stroke: var(--navink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .sName { font-size: 24px; font-weight: 600; width: 170px; -webkit-flex: none; flex: none; }
+  .seg { display: -webkit-flex; display: flex; border: 1px solid var(--navsep); border-radius: 23px; overflow: hidden; -webkit-flex: none; flex: none; }
+  .seg div { height: 46px; line-height: 46px; padding: 0 16px; font-size: 18px; font-weight: 600; color: var(--navic); cursor: pointer; }
+  .seg div + div { border-left: 1px solid var(--navsep); }
+  .seg div.on { background: var(--navactive); color: #fff; }
+  .dur { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-left: auto; }
+  .dur.dis { opacity: 0.3; pointer-events: none; }
+  .dBtn { width: 46px; height: 46px; line-height: 44px; text-align: center; border-radius: 23px; border: 1px solid var(--navsep);
+    font-size: 28px; font-weight: 600; cursor: pointer; color: var(--navink); box-sizing: border-box; }
+  .dVal { width: 78px; text-align: center; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #setFoot { display: -webkit-flex; display: flex; margin-top: 16px; -webkit-align-items: center; align-items: center; }
+  .sBtn { height: 50px; line-height: 50px; padding: 0 26px; border-radius: 25px; font-size: 20px; font-weight: 700; cursor: pointer; }
+  #setReset { border: 1px solid var(--navsep); color: var(--navic); }
+  #setClose { margin-left: auto; background: var(--navactive); color: #fff; }
 </style>
 </head>
 <body>
   <div id="slides"></div>
   <div id="nav"></div>
+  <div id="settings"><div id="setBox">
+    <div id="setHead"><div id="setTitle">Réglages des slides</div></div>
+    <div id="setNote">Ces réglages sont gardés sur ce cadre et passent avant ceux de la page admin.</div>
+    <div id="setList"></div>
+    <div id="setFoot"><div class="sBtn" id="setReset">Revenir aux réglages d'origine</div><div class="sBtn" id="setClose">Terminé</div></div>
+  </div></div>
   <div id="blackout"><div id="blackMsg"></div></div>
 
 <script src="common.js"></script>
@@ -135,12 +171,14 @@ var pauseBadge = null, curFill = null, nextLbl = null, navClock = null;
 
 function sig(pages) { var o = ""; for (var i = 0; i < pages.length; i++) o += pages[i].id + ":" + pages[i].mode + ":" + pages[i].sec + "|"; return o; }
 
+var BASE_PAGES = DEFAULT_PAGES.slice();   /* dernière config reçue (Worker ou défaut), avant réglages locaux */
 function buildUI(pages) {
-  pages = withNewPages(pages);
+  BASE_PAGES = pages;
+  pages = applyLocal(withNewPages(pages));
   /* ne garde que les pages connues du catalogue */
   var valid = [];
-  for (var i = 0; i < pages.length; i++) if (CATALOG[pages[i].id]) valid.push(pages[i]);
-  if (!valid.length) valid = DEFAULT_PAGES.slice();
+  for (var i = 0; i < pages.length; i++) if (CATALOG[pages[i].id] && pages[i].mode !== "off") valid.push(pages[i]);
+  if (!valid.length) valid = [{ id: "accueil", mode: "rotation", sec: 30 }];
   valid.sort(function (x, y) {
     var a = PAGE_ORDER.indexOf(x.id), b = PAGE_ORDER.indexOf(y.id);
     return (a < 0 ? 99 : a) - (b < 0 ? 99 : b);
@@ -158,6 +196,7 @@ function buildUI(pages) {
   pauseBadge = document.getElementById("pauseBadge");
   pauseBadge.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); resumeRotation(); };
   nextLbl = document.getElementById("nextLbl"); navClock = document.getElementById("navClock"); updateClock();
+  navClock.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); openSettings(); };
   slides = []; for (i = 0; i < N; i++) slides.push(document.getElementById("s" + i));
   btns = navBox.getElementsByClassName("navBtn");
 
@@ -226,6 +265,7 @@ function pauseRotation() {
   idleTimer = setTimeout(resumeRotation, PAUSE_MS);
 }
 function resumeRotation() {
+  if (document.getElementById("settings").className === "on") { pauseRotation(); return; }
   paused = false; document.body.className = "";
   if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
   show(inRotation(PAGES[cur]) ? cur : (rotationList()[0] || 0));
@@ -239,6 +279,91 @@ function attachTouch(fr) {
     d.addEventListener("touchstart", pauseRotation, true); d.addEventListener("mousedown", pauseRotation, true); } catch (e) {}
 }
 document.addEventListener("touchstart", pauseRotation, true);
+
+/* ======================= Réglages locaux (toucher l'heure) ======================= */
+/* Gardés dans le cadre (localStorage) : { id: { mode, sec } }. mode : rotation | dimanche | tab | off */
+var LOCAL_KEY = "cadre.reglages.v1", LOCAL = {};
+try { LOCAL = JSON.parse(localStorage.getItem(LOCAL_KEY) || "{}") || {}; } catch (e) { LOCAL = {}; }
+function saveLocal() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(LOCAL)); } catch (e) {} }
+function applyLocal(pages) {
+  var out = [], seen = {};
+  for (var i = 0; i < pages.length; i++) {
+    var p = pages[i], o = LOCAL[p.id]; seen[p.id] = true;
+    out.push(o ? { id: p.id, mode: o.mode || p.mode, sec: o.sec || p.sec } : p);
+  }
+  /* une page absente de la config mais réactivée ici */
+  for (var id in LOCAL) if (LOCAL.hasOwnProperty(id) && !seen[id] && CATALOG[id] && LOCAL[id].mode && LOCAL[id].mode !== "off")
+    out.push({ id: id, mode: LOCAL[id].mode, sec: LOCAL[id].sec || 30 });
+  return out;
+}
+var MODES = [["rotation", "Défile"], ["dimanche", "Le dimanche"], ["tab", "Onglet seul"], ["off", "Masquée"]];
+var SEC_STEPS = [10, 15, 20, 30, 45, 60, 90, 120];
+function effPages() {   /* toutes les pages du catalogue, avec le réglage effectif */
+  var base = applyLocal(withNewPages(BASE_PAGES)), byId = {}, out = [];
+  for (var i = 0; i < base.length; i++) byId[base[i].id] = base[i];
+  for (i = 0; i < PAGE_ORDER.length; i++) {
+    var id = PAGE_ORDER[i]; if (!CATALOG[id]) continue;
+    var p = byId[id] || { id: id, mode: "off", sec: 30 };
+    out.push({ id: id, mode: p.mode, sec: p.sec });
+  }
+  return out;
+}
+function renderSettings() {
+  var ps = effPages(), h = "";
+  for (var i = 0; i < ps.length; i++) {
+    var p = ps[i], c = CATALOG[p.id], seg = "";
+    for (var m = 0; m < MODES.length; m++)
+      seg += '<div data-act="mode" data-id="' + p.id + '" data-v="' + MODES[m][0] + '"' + (p.mode === MODES[m][0] ? ' class="on"' : '') + '>' + MODES[m][1] + '</div>';
+    var rot = p.mode === "rotation" || p.mode === "dimanche";
+    h += '<div class="sRow' + (p.mode === "off" ? " off" : "") + '"><div class="sIc">' + c.icon + '</div><div class="sName">' + (c.short || c.title) + '</div>' +
+         '<div class="seg">' + seg + '</div>' +
+         '<div class="dur' + (rot ? "" : " dis") + '"><div class="dBtn" data-act="sec" data-id="' + p.id + '" data-v="-1">−</div>' +
+         '<div class="dVal">' + p.sec + ' s</div><div class="dBtn" data-act="sec" data-id="' + p.id + '" data-v="1">+</div></div></div>';
+  }
+  document.getElementById("setList").innerHTML = h;
+}
+function setLocal(id, key, val) {
+  var cur0 = null, ps = effPages();
+  for (var i = 0; i < ps.length; i++) if (ps[i].id === id) cur0 = ps[i];
+  if (!cur0) return;
+  LOCAL[id] = { mode: cur0.mode, sec: cur0.sec };
+  LOCAL[id][key] = val;
+  saveLocal(); renderSettings();
+}
+var settingsDirty = false;
+function openSettings() {
+  pauseRotation(); if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+  settingsDirty = false; renderSettings();
+  document.getElementById("settings").className = "on";
+}
+function closeSettings() {
+  document.getElementById("settings").className = "";
+  if (settingsDirty) buildUI(BASE_PAGES);
+  resumeRotation();
+}
+window.openSettings = openSettings;
+document.getElementById("setList").onclick = function (e) {
+  var t = e.target; while (t && t !== this && !t.getAttribute("data-act")) t = t.parentNode;
+  if (!t || t === this) return;
+  var id = t.getAttribute("data-id"), v = t.getAttribute("data-v");
+  if (t.getAttribute("data-act") === "mode") {
+    /* garde au moins une page visible */
+    if (v === "off") { var vis = 0, ps = effPages(); for (var i = 0; i < ps.length; i++) if (ps[i].mode !== "off" && ps[i].id !== id) vis++; if (!vis) return; }
+    setLocal(id, "mode", v);
+  } else {
+    var ps2 = effPages(), sec = 30;
+    for (var j = 0; j < ps2.length; j++) if (ps2[j].id === id) sec = ps2[j].sec;
+    var k = 0; while (k < SEC_STEPS.length - 1 && SEC_STEPS[k] < sec) k++;
+    if (SEC_STEPS[k] !== sec && +v < 0) k--;       /* valeur hors palier : on va au palier voisin */
+    else k += +v;
+    k = Math.max(0, Math.min(SEC_STEPS.length - 1, k));
+    setLocal(id, "sec", SEC_STEPS[k]);
+  }
+  settingsDirty = true;
+};
+document.getElementById("setReset").onclick = function () { LOCAL = {}; saveLocal(); settingsDirty = true; renderSettings(); };
+document.getElementById("setClose").onclick = closeSettings;
+document.getElementById("settings").onclick = function (e) { if (e.target === this) closeSettings(); };
 
 buildUI(PAGES);
 loop();
