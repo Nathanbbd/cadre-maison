@@ -102,6 +102,20 @@ var DEFAULT_PAGES = [
 applyTheme(); setInterval(applyTheme, 60000);   /* même rythme que les slides */
 
 /* ======================= Diaporama (piloté par la config) ======================= */
+/* Pages ajoutées après la config du Worker admin : tant que le Worker ne les
+   liste pas, elles s'ajoutent avec leur réglage par défaut (DEFAULT_PAGES).
+   Dès que le Worker les connaît, c'est son réglage qui compte. */
+var NEW_PAGES = ["sorties"];
+function withNewPages(pages) {
+  var out = pages.slice(), has = {};
+  for (var i = 0; i < out.length; i++) has[out[i].id] = true;
+  for (var j = 0; j < NEW_PAGES.length; j++) {
+    if (has[NEW_PAGES[j]]) continue;
+    for (var k = 0; k < DEFAULT_PAGES.length; k++) if (DEFAULT_PAGES[k].id === NEW_PAGES[j]) out.push(DEFAULT_PAGES[k]);
+  }
+  return out;
+}
+
 var PAGES = DEFAULT_PAGES.slice();
 var slides = [], btns = [], N = 0, cur = -1, timer = null, idleTimer = null, start = 0, curDur = 30000, paused = false;
 var PAUSE_MS = 60000;
@@ -111,6 +125,7 @@ var progFill = document.getElementById("progFill"), pauseBadge = document.getEle
 function sig(pages) { var o = ""; for (var i = 0; i < pages.length; i++) o += pages[i].id + ":" + pages[i].mode + ":" + pages[i].sec + "|"; return o; }
 
 function buildUI(pages) {
+  pages = withNewPages(pages);
   /* ne garde que les pages connues du catalogue */
   var valid = [];
   for (var i = 0; i < pages.length; i++) if (CATALOG[pages[i].id]) valid.push(pages[i]);
