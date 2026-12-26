@@ -31,34 +31,34 @@
   /* barre d'onglets : icônes, l'onglet affiché se déplie en pastille avec son nom
      et la progression de la rotation ; « Ensuite : … » à droite */
   #nav {
-    position: absolute; bottom: 0; left: 0; right: 0; height: 50px; box-sizing: border-box; padding: 0 14px;
+    position: absolute; bottom: 0; left: 0; right: 0; height: 58px; box-sizing: border-box; padding: 0 16px;
     background: var(--navbg); border-top: 1px solid var(--navsep);
     display: -webkit-flex; display: flex; -webkit-flex-direction: row; flex-direction: row;
     -webkit-align-items: center; align-items: center; z-index: 10;
   }
   .navBtn {
-    -webkit-flex: none; flex: none; height: 100%; min-width: 70px; margin-right: 6px;
+    -webkit-flex: none; flex: none; height: 100%; min-width: 78px; margin-right: 6px;
     display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
     -webkit-justify-content: center; justify-content: center; cursor: pointer;
   }
   .pill {
-    position: relative; overflow: hidden; height: 40px; border-radius: 20px; padding: 0 12px;
+    position: relative; overflow: hidden; height: 46px; border-radius: 23px; padding: 0 14px;
     display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
     -webkit-transition: background 0.25s ease; transition: background 0.25s ease;
   }
-  .pill svg { position: relative; width: 27px; height: 27px; display: block; }
+  .pill svg { position: relative; width: 31px; height: 31px; display: block; }
   .pill .ic { fill: none; stroke: var(--navic); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .pf { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255,255,255,0.2); }
-  .lbl { display: none; position: relative; margin-left: 10px; font-size: 19px; font-weight: 700; color: #ffffff; white-space: nowrap; }
-  .navBtn.active .pill { background: var(--navactive); padding: 0 20px 0 14px; }
+  .lbl { display: none; position: relative; margin-left: 11px; font-size: 22px; font-weight: 700; color: #ffffff; white-space: nowrap; }
+  .navBtn.active .pill { background: var(--navactive); padding: 0 22px 0 16px; }
   .navBtn.active .ic { stroke: #ffffff; }
   .navBtn.active .pf, .navBtn.active .lbl { display: block; }
   body.paused .pf { opacity: 0.35; }
-  #nextLbl { margin-left: auto; padding-right: 8px; font-size: 18px; color: var(--navic); white-space: nowrap; }
+  #nextLbl { margin-left: auto; padding-right: 8px; font-size: 20px; color: var(--navic); white-space: nowrap; }
   #nextLbl b { color: var(--navink); font-weight: 700; }
   body.paused #nextLbl { visibility: hidden; }
   #pauseBadge {
-    position: absolute; left: 50%; bottom: 62px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
+    position: absolute; left: 50%; bottom: 70px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
     background: var(--navactive); color: #fff; font-size: 14px; font-weight: 600;
     padding: 8px 16px; border-radius: 18px; z-index: 12; display: none; cursor: pointer;
     box-shadow: 0 2px 10px rgba(0,0,0,0.25); white-space: nowrap;
