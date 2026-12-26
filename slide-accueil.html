@@ -271,7 +271,9 @@ function renderTides() {
       " · " + (rising ? "PM" : "BM") + " <b>" + hhmm(next.date) + "</b> dans " + dur;
   }
   /* courbe du jour */
-  var W = 640, H = 300, top = 26, bottom = 250;
+  /* bas de courbe remonté : les libellés de basse mer tiennent sous la courbe
+     sans toucher les heures, rangées tout en bas */
+  var W = 640, H = 300, top = 44, bottom = 214, axisY = H - 6;
   var t0 = now.getTime() - 4 * 3600000, t1 = now.getTime() + 14 * 3600000;
   var lo = 0, hi = 6.2;
   function X(t) { return (t - t0) / (t1 - t0) * W; }
@@ -289,24 +291,26 @@ function renderTides() {
     var gd = new Date(g); if (g < t0 || gd.getHours() % 3) continue;
     var gx = X(g);
     s += '<line x1="' + gx + '" x2="' + gx + '" y1="' + top + '" y2="' + bottom + '" stroke="' + TC("grid") + '" stroke-opacity="' + TC("gridOp") + '"/>';
-    s += '<text x="' + gx + '" y="' + (bottom + 26) + '" fill="' + TC("faint") + '" font-size="16" text-anchor="middle">' + pad(gd.getHours()) + 'h</text>';
-  }
-  /* points PM / BM */
-  for (i = 0; i < TIDES.length; i++) {
-    var e = TIDES[i], te = e.date.getTime(); if (te < t0 || te > t1) continue;
-    var ex = X(te), ey = Y(e.height), isPM = e.type === "PM";
-    var anchor = ex < 70 ? "start" : (ex > W - 70 ? "end" : "middle");
-    s += '<circle cx="' + ex + '" cy="' + ey + '" r="5" fill="' + (isPM ? TC("ink") : TC("sand")) + '"/>';
-    var ty = isPM ? ey - 14 : ey + 28;
-    s += '<text x="' + ex + '" y="' + ty + '" fill="' + TC("ink") + '" font-size="19" font-weight="600" text-anchor="' + anchor + '">' + (isPM ? "PM " : "BM ") + hhmm(e.date) + '</text>';
-    s += '<text x="' + ex + '" y="' + (ty + (isPM ? -20 : 19)) + '" fill="' + TC("muted") + '" font-size="14" text-anchor="' + anchor + '">' + frn(e.height, 2) + " m" + (isPM && e.coef ? ", coef " + e.coef : "") + '</text>';
+    var ga = gx < 24 ? "start" : (gx > W - 24 ? "end" : "middle");
+    s += '<text x="' + gx + '" y="' + axisY + '" fill="' + TC("faint") + '" font-size="16" text-anchor="' + ga + '">' + pad(gd.getHours()) + 'h</text>';
   }
   /* repère maintenant */
   if (hNow != null) {
     var nx = X(now.getTime()), ny = Y(hNow);
     s += '<line x1="' + nx + '" x2="' + nx + '" y1="' + (top - 20) + '" y2="' + bottom + '" stroke="' + TC("gold") + '" stroke-width="2"/>';
-    s += '<circle cx="' + nx + '" cy="' + ny + '" r="9" fill="' + TC("gold") + '" stroke="' + TC("panel") + '" stroke-width="3"/>';
   }
+  /* points PM / BM (dessinés après le repère « maintenant », pour rester devant) */
+  var halo = ' stroke="' + TC("panel") + '" stroke-width="4" stroke-linejoin="round" style="paint-order:stroke"';
+  for (i = 0; i < TIDES.length; i++) {
+    var e = TIDES[i], te = e.date.getTime(); if (te < t0 || te > t1) continue;
+    var ex = X(te), ey = Y(e.height), isPM = e.type === "PM";
+    var anchor = ex < 70 ? "start" : (ex > W - 70 ? "end" : "middle");
+    s += '<circle cx="' + ex + '" cy="' + ey + '" r="5" fill="' + (isPM ? TC("ink") : TC("sand")) + '"/>';
+    var ty = isPM ? ey - 14 : ey + 24;
+    s += '<text x="' + ex + '" y="' + ty + '" fill="' + TC("ink") + '" font-size="19" font-weight="600" text-anchor="' + anchor + '"' + halo + '>' + (isPM ? "PM " : "BM ") + hhmm(e.date) + '</text>';
+    s += '<text x="' + ex + '" y="' + (ty + (isPM ? -20 : 18)) + '" fill="' + TC("muted") + '" font-size="14" text-anchor="' + anchor + '"' + halo + '>' + frn(e.height, 2) + " m" + (isPM && e.coef ? ", coef " + e.coef : "") + '</text>';
+  }
+  if (hNow != null) s += '<circle cx="' + X(now.getTime()) + '" cy="' + Y(hNow) + '" r="9" fill="' + TC("gold") + '" stroke="' + TC("panel") + '" stroke-width="3"/>';
   el("tideCurve").innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">' + s + '</svg>';
 }
 
