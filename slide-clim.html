@@ -18,26 +18,29 @@
     --on:#2f8f6e; --offbg:rgba(85,101,127,0.10);
   }
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { width:1280px; height:800px; overflow:hidden; background:var(--bg);
+  html,body { width:100%; height:100%; overflow:hidden; background:var(--bg);
     font-family:"Roboto","Helvetica Neue",Arial,sans-serif; color:var(--ink); }
-  #stage { position:absolute; left:0; top:0; width:1280px; height:742px; padding:30px 36px 0;
+  #stage { position:absolute; left:0; top:0; width:1280px; height:800px; background:var(--bg);
+    -webkit-transform-origin:0 0; transform-origin:0 0; padding:30px 36px 70px;
     display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column; }
 
   #head { display:-webkit-flex; display:flex; -webkit-align-items:flex-end; align-items:flex-end; margin-bottom:22px; -webkit-flex:none; flex:none; }
   #title { -webkit-flex:1; flex:1; font-size:46px; font-weight:700; line-height:1; }
-  #sub { font-size:22px; color:var(--muted); padding-bottom:3px; }
+  #sub { font-size:21px; color:var(--muted); padding-bottom:3px; }
+  #sub.warn { color:var(--hot); }
 
-  #cols { -webkit-flex:1; flex:1; display:-webkit-flex; display:flex; padding-bottom:28px; }
+  #cols { -webkit-flex:1; flex:1; display:-webkit-flex; display:flex; }
   .c { -webkit-flex:1; flex:1; background:var(--panel); border:1px solid var(--line); border-radius:26px;
     margin-right:24px; padding:30px 28px; display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column;
     -webkit-justify-content:space-between; justify-content:space-between; }
   .c:last-child { margin-right:0; }
-  .c.off { opacity:0.66; }
+  .c.off { opacity:0.6; }
+  .c.dead { opacity:0.4; }
 
   .cTop { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; }
   .cN { -webkit-flex:1; flex:1; font-size:34px; font-weight:700; }
   .pw { width:80px; height:44px; border-radius:22px; background:var(--offbg); position:relative; -webkit-flex:none; flex:none; cursor:pointer; }
-  .pw .k { position:absolute; top:4px; left:4px; width:36px; height:36px; border-radius:18px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.3); transition:left .15s; }
+  .pw .k { position:absolute; top:4px; left:4px; width:36px; height:36px; border-radius:18px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.3); -webkit-transition:left .15s; transition:left .15s; }
   .c.on .pw { background:var(--on); }
   .c.on .pw .k { left:40px; }
 
@@ -46,7 +49,8 @@
   .detect b { color:var(--muted); font-weight:700; font-size:23px; }
   .setBox { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
   .rb { width:92px; height:92px; border-radius:46px; border:2px solid var(--line); background:transparent; color:var(--ink);
-    font-size:54px; font-weight:300; line-height:82px; text-align:center; -webkit-flex:none; flex:none; cursor:pointer; }
+    font-size:54px; font-weight:300; line-height:82px; text-align:center; -webkit-flex:none; flex:none; cursor:pointer; -webkit-user-select:none; user-select:none; }
+  .rb:active { background:var(--offbg); }
   .temp { -webkit-flex:1; flex:1; }
   .temp .v { font-size:120px; font-weight:700; line-height:0.84; letter-spacing:-4px; }
   .temp .d { font-size:46px; font-weight:700; vertical-align:top; color:var(--muted); }
@@ -64,12 +68,6 @@
   .m.on.hot .ic { stroke:var(--hot); }
   .m.on.cold { background:var(--coldbg); border-color:var(--cold); color:var(--cold); }
   .m.on.cold .ic { stroke:var(--cold); }
-
-  #nav { position:absolute; left:0; bottom:0; width:1280px; height:58px; background:var(--panel); border-top:1px solid var(--line);
-    display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; padding:0 16px; }
-  #nav .n { color:var(--faint); font-size:20px; font-weight:600; margin-right:26px; }
-  #nav .n.act { color:var(--ink); }
-  #nav .clk { margin-left:auto; color:var(--muted); font-size:22px; font-weight:700; }
 </style>
 </head>
 <body>
@@ -77,32 +75,110 @@
   <div id="head"><div id="title">Climatisation</div><div id="sub">La maison</div></div>
   <div id="cols"></div>
 </div>
-<div id="nav"><span class="n">Accueil</span><span class="n">Marées</span><span class="n">Météo</span><span class="n">Sorties</span><span class="n">Bateau</span><span class="n act">Clim</span><span class="clk">21:14</span></div>
 
+<script src="common.js"></script>
 <script>
+var RELAY = (location.search.match(/relay=([^&]+)/) || [])[1];
+RELAY = RELAY ? decodeURIComponent(RELAY) : "http://127.0.0.1:8750";
+var ORDER = ["cuisine", "salon", "dortoir"];
+var LABEL = { cuisine: "Cuisine", salon: "Salon", dortoir: "Dortoir" };
+var TMIN = 16, TMAX = 30;
+
 var SUN='<svg viewBox="0 0 24 24"><circle class="ic" cx="12" cy="12" r="4.5"/><path class="ic" d="M12 2.5v2.5M12 19v2.5M2.5 12h2.5M19 12h2.5M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/></svg>';
 var SNOW='<svg viewBox="0 0 24 24"><path class="ic" d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M12 5.5l-2.6 1.7 2.6 1.7 2.6-1.7-2.6-1.7M12 18.5l-2.6-1.7 2.6-1.7 2.6 1.7-2.6 1.7"/></svg>';
 
-var CLIMS = [
-  {name:"Cuisine", on:true,  temp:19, mode:"hot",  detect:31},
-  {name:"Salon",   on:true,  temp:19, mode:"hot",  detect:23},
-  {name:"Dortoir", on:true,  temp:19, mode:"hot",  detect:21}
-];
+var STATE = {};   /* { cuisine:{on,set,mode,detect,online}, ... } */
+var OFFLINE = false;
 
-function card(c){
-  var h = '<div class="c '+(c.on?"on":"off")+'">';
-  h += '<div class="cTop"><div class="cN">'+c.name+'</div><div class="pw"><div class="k"></div></div></div>';
-  h += '<div class="mid"><div class="detect">Détectée <b>'+c.detect+'°</b></div>';
-  h += '<div class="setBox"><button class="rb">\u2212</button><div class="temp"><span class="v">'+c.temp+'</span><span class="d">°</span><div class="u">consigne</div></div><button class="rb">+</button></div></div>';
+function esc(x){ return (""+x).replace(/[<>&]/g, function(m){ return {"<":"&lt;",">":"&gt;","&":"&amp;"}[m]; }); }
+
+function card(name){
+  var s = STATE[name] || {};
+  var dead = s.online === false || s.on === undefined;
+  var on = !!s.on, mode = s.mode || "hot", set = (s.set !== undefined ? s.set : "--");
+  var cls = "c" + (dead ? " dead" : (on ? " on" : " off"));
+  var h = '<div class="'+cls+'" data-clim="'+name+'">';
+  h += '<div class="cTop"><div class="cN">'+esc(LABEL[name]||name)+'</div><div class="pw" data-act="power"><div class="k"></div></div></div>';
+  var det = (s.detect !== undefined) ? '<div class="detect">Détectée <b>'+Math.round(s.detect)+'°</b></div>' : '<div class="detect">&nbsp;</div>';
+  h += '<div class="mid">'+det;
+  h += '<div class="setBox"><button class="rb" data-act="minus">\u2212</button><div class="temp"><span class="v">'+esc(set)+'</span><span class="d">°</span><div class="u">consigne</div></div><button class="rb" data-act="plus">+</button></div></div>';
   h += '<div class="modes">';
-  h += '<button class="m hot'+(c.mode==="hot"?" on":"")+'">'+SUN+'Chaud</button>';
-  h += '<button class="m cold'+(c.mode==="cold"?" on":"")+'">'+SNOW+'Froid</button>';
+  h += '<button class="m hot'+(mode==="hot"?" on":"")+'" data-act="hot">'+SUN+'Chaud</button>';
+  h += '<button class="m cold'+(mode==="cold"?" on":"")+'" data-act="cold">'+SNOW+'Froid</button>';
   h += '</div></div>';
   return h;
 }
-var html="";
-for (var k=0;k<CLIMS.length;k++) html+=card(CLIMS[k]);
-document.getElementById("cols").innerHTML = html;
+
+function render(){
+  applyTheme();
+  var sub = el("sub");
+  if (OFFLINE) { sub.innerHTML = "\u26A0 relais injoignable"; sub.className = "warn"; }
+  else { sub.innerHTML = "La maison"; sub.className = ""; }
+  var html = "";
+  for (var i=0;i<ORDER.length;i++) html += card(ORDER[i]);
+  el("cols").innerHTML = html;
+}
+
+function load(){
+  jsonReq("GET", RELAY + "/api/state", null, function(data){
+    if (data) { STATE = data; OFFLINE = false; } else { OFFLINE = true; }
+    render();
+  });
+}
+
+/* requete JSON tolerante (WebView 106, ES5) */
+function jsonReq(method, url, body, cb){
+  try {
+    var x = new XMLHttpRequest();
+    x.open(method, url, true); x.timeout = (method === "GET") ? 4000 : 9000;
+    if (body) x.setRequestHeader("Content-Type", "application/json");
+    x.onreadystatechange = function(){ if (x.readyState===4){ try { cb(x.status===200 ? JSON.parse(x.responseText) : null); } catch(e){ cb(null); } } };
+    x.ontimeout = function(){ cb(null); };
+    x.onerror = function(){ cb(null); };
+    x.send(body ? JSON.stringify(body) : null);
+  } catch(e){ cb(null); }
+}
+
+var BUSY = {};
+function send(name, patch){
+  if (BUSY[name]) return;
+  BUSY[name] = true;
+  var body = { clim: name };
+  for (var k in patch) if (patch.hasOwnProperty(k)) body[k] = patch[k];
+  jsonReq("POST", RELAY + "/api/set", body, function(res){
+    BUSY[name] = false;
+    if (res) { STATE[name] = res; OFFLINE = false; }
+    render();
+  });
+}
+
+el("stage").addEventListener("click", function(ev){
+  var t = ev.target, btn = null, climEl = null;
+  while (t && t !== this) {
+    if (!btn && t.getAttribute && t.getAttribute("data-act")) btn = t;
+    if (t.getAttribute && t.getAttribute("data-clim")) { climEl = t; break; }
+    t = t.parentNode;
+  }
+  if (!btn || !climEl) return;
+  var name = climEl.getAttribute("data-clim"), act = btn.getAttribute("data-act");
+  var s = STATE[name] || {};
+  if (s.online === false || BUSY[name]) return;
+  if (act === "power") { var nv = !s.on; s.on = nv; render(); send(name, { power: nv }); }
+  else if (act === "minus" || act === "plus") {
+    var cur = (s.set !== undefined ? s.set : 20);
+    var nxt = cur + (act === "plus" ? 1 : -1);
+    if (nxt < TMIN) nxt = TMIN; if (nxt > TMAX) nxt = TMAX;
+    if (nxt === cur) return;
+    s.set = nxt; render(); send(name, { set: nxt });
+  }
+  else if (act === "hot" || act === "cold") {
+    if (s.mode === act) return;
+    s.mode = act; render(); send(name, { mode: act });
+  }
+});
+
+/* rafraichit l'etat regulierement quand la slide est visible (~6 s) */
+cadreSlide("clim", { render: render, load: load, refreshMin: 0.1 });
 </script>
 </body>
 </html>
