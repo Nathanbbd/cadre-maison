@@ -221,23 +221,30 @@ function renderCurve(now) {
     s += '<text x="' + gx + '" y="' + (bottom + 28) + '" fill="' + C("faint") + '" font-size="16" text-anchor="middle">' + lbl + "</text>";
   }
 
+  /* repère « maintenant » d'abord : les libellés PM/BM passent devant */
+  var nx = X(now.getTime()), ny = Y(heightAt(EXT, now));
+  s += '<line x1="' + nx + '" x2="' + nx + '" y1="' + (top - 30) + '" y2="' + bottom + '" stroke="' + C("gold") + '" stroke-width="2"/>';
+
+  var halo = ' stroke="' + C("panel") + '" stroke-width="4" stroke-linejoin="round" style="paint-order:stroke"';
   for (var i = 0; i < EXT.length; i++) {
     var e = EXT[i], t2 = e.date.getTime();
     if (t2 < t0 || t2 > t1) continue;
     var ex = X(t2), ey = Y(e.height), isPM = e.type === "PM";
     var anchor = ex < 60 ? "start" : (ex > W - 60 ? "end" : "middle");
     s += '<circle cx="' + ex + '" cy="' + ey + '" r="5" fill="' + (isPM ? C("ink") : C("sand")) + '"/>';
-    var ty = isPM ? ey - 16 : ey + 30;
-    s += '<text x="' + ex + '" y="' + ty + '" fill="' + C("ink") + '" font-size="20" font-weight="600" text-anchor="' + anchor + '">' +
+    /* PM : hauteur puis heure au-dessus du point ; BM : heure puis hauteur, au-dessus du point aussi */
+    var ty = isPM ? ey - 16 : ey - 36;
+    s += '<text x="' + ex + '" y="' + ty + '" fill="' + C("ink") + '" font-size="20" font-weight="600" text-anchor="' + anchor + '"' + halo + '>' +
       (isPM ? "PM " : "BM ") + hhmm(e.date) + "</text>";
-    s += '<text x="' + ex + '" y="' + (ty + (isPM ? -22 : 20)) + '" fill="' + C("muted") + '" font-size="15" text-anchor="' + anchor + '">' +
+    s += '<text x="' + ex + '" y="' + (ty + (isPM ? -22 : 19)) + '" fill="' + C("muted") + '" font-size="15" text-anchor="' + anchor + '"' + halo + '>' +
       fr(e.height, 2) + " m" + (isPM && e.coef ? ", coef " + e.coef : "") + "</text>";
   }
 
-  var nx = X(now.getTime()), ny = Y(heightAt(EXT, now));
-  s += '<line x1="' + nx + '" x2="' + nx + '" y1="' + (top - 30) + '" y2="' + bottom + '" stroke="' + C("gold") + '" stroke-width="2"/>';
   s += '<circle cx="' + nx + '" cy="' + ny + '" r="9" fill="' + C("gold") + '" stroke="' + C("panel") + '" stroke-width="3"/>';
-  s += '<text x="' + (nx + 10) + '" y="' + (top - 16) + '" fill="' + C("gold") + '" font-size="16" font-weight="600">' + hhmm(now) + "</text>";
+  /* heure actuelle en haut du trait, ou en bas si une pleine mer est juste à côté (sinon les textes se chevauchent) */
+  var nearPM = false;
+  for (var k = 0; k < EXT.length; k++) if (EXT[k].type === "PM" && Math.abs(X(EXT[k].date.getTime()) - nx) < 120) nearPM = true;
+  s += '<text x="' + (nx + 10) + '" y="' + (nearPM ? bottom - 10 : top - 16) + '" fill="' + C("gold") + '" font-size="16" font-weight="600"' + halo + '>' + hhmm(now) + "</text>";
 
   svg.innerHTML = s;
 }
