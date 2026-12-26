@@ -410,6 +410,46 @@ if (ADMIN_URL) { pollState(); setInterval(pollState, 60000); setInterval(applyBl
 
 /* Filet de sécurité : recharge tout le dashboard une fois par heure. */
 setInterval(function () { try { location.reload(); } catch (e) {} }, 60 * 60 * 1000);
+
+/* Gardien du relais clim : au chargement de la page (donc au démarrage du
+   cadre, quand Fully l'ouvre), si le relais local ne répond pas, on demande
+   à l'appli "Clim Relais" de le lancer via un lien spécial. Ça contourne le
+   blocage du démarrage auto des applis par la ROM. Rien si le relais tourne. */
+(function () {
+  var HEALTH = "http://127.0.0.1:8750/health";
+  var INTENT = "intent://start#Intent;scheme=climrelay;package=com.nathan.climrelay;end";
+  var tries = 0;
+  function ping(cb) {
+    try {
+      var x = new XMLHttpRequest();
+      x.open("GET", HEALTH + "?t=" + Date.now(), true);
+      x.timeout = 2500;
+      x.onload = function () { cb(x.status >= 200 && x.status < 500); };
+      x.onerror = function () { cb(false); };
+      x.ontimeout = function () { cb(false); };
+      x.send();
+    } catch (e) { cb(false); }
+  }
+  function launch() {
+    try {
+      var ifr = document.createElement("iframe");
+      ifr.style.display = "none";
+      ifr.src = INTENT;
+      document.body.appendChild(ifr);
+      setTimeout(function () { try { ifr.parentNode.removeChild(ifr); } catch (e) {} }, 1500);
+    } catch (e) {}
+  }
+  function check() {
+    ping(function (up) {
+      if (up) return;           // relais présent : rien à faire
+      if (tries >= 4) return;   // on abandonne après ~1 min 40
+      tries++;
+      launch();
+      setTimeout(check, 25000); // laisse le relais démarrer (découverte ~15 s)
+    });
+  }
+  setTimeout(check, 3000);      // laisse Fully se poser au démarrage
+})();
 </script>
 </body>
 </html>
