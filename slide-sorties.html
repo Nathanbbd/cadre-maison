@@ -51,6 +51,15 @@
   .eD { width: 122px; -webkit-flex: none; flex: none; }
   .eDay { font-size: 15px; font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: 0.5px; }
   .eTime { font-size: 26px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .eEnd { font-size: 17px; font-weight: 600; color: var(--muted); margin-top: 1px; }
+  /* liste des sorties : défile au doigt, fondu en bas quand il y en a d'autres */
+  #outWrap { position: relative; }
+  #outList { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+  #outFade { position: absolute; left: 0; right: 0; bottom: 0; height: 56px; pointer-events: none; display: none;
+             background: var(--bg); -webkit-mask-image: -webkit-linear-gradient(top, transparent, #000 75%); mask-image: linear-gradient(to bottom, transparent, #000 75%); }
+  #outFade.on { display: block; }
+  #outMore { position: absolute; right: 4px; bottom: 6px; font-size: 16px; font-weight: 700; color: var(--muted); pointer-events: none; display: none; }
+  #outMore.on { display: block; }
   .eB { -webkit-flex: 1; flex: 1; min-width: 0; }
   .eN { font-size: 23px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .eC { font-size: 17px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -67,7 +76,7 @@
   <div id="dayTabs"></div>
   <div id="cols">
     <div id="mk"><div class="lbl" id="mkLbl">Marchés</div><div id="mkList"></div></div>
-    <div id="out"><div class="lbl" id="outLbl">À faire dans le coin</div><div id="outList"></div></div>
+    <div id="out"><div class="lbl" id="outLbl">À faire dans le coin</div><div id="outWrap"><div id="outList"></div><div id="outFade"></div><div id="outMore"></div></div></div>
   </div>
   <div id="foot">Agenda : DATAtourisme (offices de tourisme). Horaires indicatifs, à vérifier auprès des organisateurs.<span id="src"></span></div>
 </div>
@@ -92,7 +101,7 @@ function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + p
 function hm(t) { return t ? t.replace(":", "h") : ""; }
 
 var NB_DAYS = 7;          /* boutons de jours : aujourd'hui + 6 */
-var MAX_OUT = 7;          /* sorties affichées pour un jour */
+var LIST_BOTTOM = 736;    /* bas de la liste (px du cadre 1280×800), au-dessus de la barre d'onglets */
 var SEL = null, selAt = 0;   /* jour choisi, et quand */
 
 function marketsOn(day) {
@@ -107,7 +116,8 @@ function outingsOn(day, isToday, nowHM) {
   for (var i = 0; i < EVENTS.length; i++) {
     var e = EVENTS[i];
     if (e.market || e.start > day || (e.end || e.start) < day) continue;
-    if (isToday && e.start === day && e.time && e.time < nowHM) continue;
+    /* aujourd'hui : on retire ce qui est fini (heure de fin passée, ou début passé s'il n'y a pas d'heure de fin) */
+    if (isToday && e.start === day && (e.endTime ? e.endTime <= nowHM : (e.time && e.time < nowHM))) continue;
     out.push(e);
   }
   out.sort(function (a, b) {
@@ -159,20 +169,43 @@ function render() {
   /* sorties du jour choisi */
   el("outLbl").innerHTML = "À faire " + lbl;
   var out = outingsOn(SEL, isToday, nowHM);
+  var keepScroll = SEL === lastListDay ? el("outList").scrollTop : 0;
   if (!out.length) el("outList").innerHTML = '<div class="empty">Rien de prévu ' + (isToday ? "aujourd'hui" : "ce jour-là") + '.</div>';
   else {
     h = "";
-    for (var j = 0; j < out.length && j < MAX_OUT; j++) {
+    for (var j = 0; j < out.length; j++) {
       var o = out[j], multi = o.start < SEL || (o.end && o.end > o.start);
       var top = multi ? "Jusqu'au " + (+o.end.slice(8, 10)) + "/" + o.end.slice(5, 7) : "";
-      h += '<div class="e"><div class="eD"><div class="eDay">' + esc(top) + '</div><div class="eTime cond">' + esc(hm(o.time)) + '</div></div>' +
+      var fin = o.endTime && o.endTime !== o.time ? (o.time ? "à " : "jusqu'à ") + hm(o.endTime) : "";
+      h += '<div class="e"><div class="eD"><div class="eDay">' + esc(top) + '</div><div class="eTime cond">' + esc(hm(o.time)) + '</div>' +
+           (fin ? '<div class="eEnd cond">' + esc(fin) + '</div>' : '') + '</div>' +
            '<div class="eB"><div class="eN">' + esc(nice(o.title)) + '</div><div class="eC">' + esc(o.city) + (o.place ? " · " + esc(o.place) : "") + '</div></div></div>';
     }
-    if (out.length > MAX_OUT) h += '<div class="more">+ ' + (out.length - MAX_OUT) + ' autre' + (out.length - MAX_OUT > 1 ? "s" : "") + ' ce jour-là</div>';
     el("outList").innerHTML = h;
   }
+  lastListDay = SEL;
+  sizeList(keepScroll);
   el("src").innerHTML = OFF ? "⚠ Hors ligne · agenda du " + hhmm(new Date(OFF)) : (UPD ? "Maj " + hhmm(UPD) : "");
 }
+
+var lastListDay = null;
+/* hauteur de la liste = jusqu'au-dessus de la barre ; fondu + « N de plus » s'il reste à voir */
+function sizeList(keep) {
+  var L = el("outList"), st = el("stage").getBoundingClientRect(), r = L.getBoundingClientRect();
+  var k = st.height / 800 || 1, top = (r.top - st.top) / k;
+  L.style.height = Math.max(120, LIST_BOTTOM - top) + "px";
+  L.scrollTop = keep || 0;
+  updFade();
+}
+function updFade() {
+  var L = el("outList"), rows = L.querySelectorAll(".e"), below = 0, lim = L.scrollTop + L.clientHeight;
+  for (var i = 0; i < rows.length; i++) if (rows[i].offsetTop + rows[i].offsetHeight / 2 > lim) below++;
+  el("outFade").className = below ? "on" : "";
+  el("outMore").className = below ? "on" : "";
+  el("outMore").innerHTML = below ? "▾ " + below + " de plus" : "";
+}
+el("outList").addEventListener("scroll", function () { selAt = Date.now(); updFade(); });
+el("outList").addEventListener("touchstart", function () { selAt = Date.now(); });
 
 el("dayTabs").addEventListener("click", function (ev) {
   var t = ev.target;
