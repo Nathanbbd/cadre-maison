@@ -100,10 +100,12 @@ var DEFAULT_PAGES = [
   { id: "accueil", mode: "rotation", sec: 30 },
   { id: "marees", mode: "rotation", sec: 30 },
   { id: "meteo", mode: "rotation", sec: 30 },
+  { id: "sorties", mode: "rotation", sec: 30 },
   { id: "retour", mode: "dimanche", sec: 30 },
-  { id: "bateau", mode: "tab", sec: 30 },
-  { id: "sorties", mode: "rotation", sec: 30 }
+  { id: "bateau", mode: "tab", sec: 30 }
 ];
+/* Ordre des onglets (et de la rotation), quel que soit l'ordre envoyé par le Worker admin */
+var PAGE_ORDER = ["accueil", "marees", "meteo", "sorties", "retour", "bateau"];
 
 /* ======================= Thème jour/nuit ======================= */
 /* calcul du lever/coucher : voir common.js */
@@ -138,6 +140,10 @@ function buildUI(pages) {
   var valid = [];
   for (var i = 0; i < pages.length; i++) if (CATALOG[pages[i].id]) valid.push(pages[i]);
   if (!valid.length) valid = DEFAULT_PAGES.slice();
+  valid.sort(function (x, y) {
+    var a = PAGE_ORDER.indexOf(x.id), b = PAGE_ORDER.indexOf(y.id);
+    return (a < 0 ? 99 : a) - (b < 0 ? 99 : b);
+  });
   var prevId = (cur >= 0 && PAGES[cur]) ? PAGES[cur].id : null;
   PAGES = valid; N = valid.length;
 
