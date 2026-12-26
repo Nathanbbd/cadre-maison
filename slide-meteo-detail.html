@@ -42,8 +42,20 @@
 
   /* Ligne 2 : bande horaire */
   #row2 { margin-top: 14px; }
-  #hours { display: -webkit-flex; display: flex; overflow: hidden; }
-  .hr { -webkit-flex: 1; flex: 1; text-align: center; padding: 4px 0; border-radius: 12px; }
+  /* bande horaire : 13 colonnes visibles, on fait glisser du doigt pour voir les 48 h */
+  #hoursWrap { position: relative; }
+  #hours { display: -webkit-flex; display: flex; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+           scrollbar-width: none; }
+  #hours::-webkit-scrollbar { display: none; }
+  #hoursFade { position: absolute; top: 0; right: 0; bottom: 0; width: 70px; pointer-events: none;
+               background: -webkit-linear-gradient(left, rgba(0,0,0,0), var(--panel)); background: linear-gradient(to right, rgba(0,0,0,0), var(--panel)); }
+  #hoursFade.end { display: none; }
+  .hr { -webkit-flex: none; flex: none; text-align: center; padding: 4px 0; border-radius: 12px; -webkit-box-sizing: border-box; box-sizing: border-box; white-space: nowrap; overflow: hidden; }
+  .hr.midn { border-left: 2px solid var(--line); border-radius: 0 12px 12px 0; }
+  .hr.midn .hl { color: var(--gold); font-weight: 700; }
+  .hr.rise .hl { color: var(--gold); font-weight: 600; }
+  .hr.rise { background: var(--line); }
+  .hr.rise .ht { font-size: 17px; color: var(--muted); }
   .hr .hl { font-size: 16px; color: var(--muted); }
   .hr.now .hl { font-weight: 700; color: var(--ink); }
   .hr .hi { height: 42px; margin: 5px 0 3px; }
@@ -89,7 +101,7 @@
     </div>
   </div>
 
-  <div class="tile" id="row2"><div id="hours"></div></div>
+  <div class="tile" id="row2"><div id="hoursWrap"><div id="hours"></div><div id="hoursFade"></div></div></div>
 
   <div class="tile" id="row3"><div id="days"></div></div>
 </div>
@@ -197,32 +209,52 @@ function renderRain() {
   el("rainChart").innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">' + s + '</svg>';
 }
 
-/* ---------- bande horaire ---------- */
+/* ---------- bande horaire (48 h, défilante) ---------- */
+var HOURS_AHEAD = 48, HOURS_VISIBLE = 13, lastHoursTouch = 0;
+var JOURS_C = ["Dim.", "Lun.", "Mar.", "Mer.", "Jeu.", "Ven.", "Sam."];
 function renderHours() {
-  var H = DATA.hourly, now = new Date(), i, idx = -1;
+  var H = DATA.hourly, D = DATA.daily, now = new Date(), i, idx = -1;
   for (i = 0; i < H.time.length; i++) { var dd = parseLocal(H.time[i]); if (dd.getFullYear() === now.getFullYear() && dd.getMonth() === now.getMonth() && dd.getDate() === now.getDate() && dd.getHours() === now.getHours()) { idx = i; break; } }
   if (idx < 0) idx = 0;
-  var sr = parseLocal(DATA.daily.sunrise[0]).getTime(), ss = parseLocal(DATA.daily.sunset[0]).getTime();
+  /* lever / coucher de chaque jour, pour la nuit et les repères */
+  var suns = [];
+  for (i = 0; i < D.time.length; i++) suns.push({ r: parseLocal(D.sunrise[i]).getTime(), s: parseLocal(D.sunset[i]).getTime() });
+  function isNight(tm) { for (var k = 0; k < suns.length; k++) if (tm >= suns[k].r && tm < suns[k].s) return false; return true; }
+
   var cols = [];
-  for (i = 0; i <= 12; i++) {
+  for (i = 0; i <= HOURS_AHEAD; i++) {
     var p = idx + i; if (p >= H.time.length) break;
-    var dt = parseLocal(H.time[p]), tm = dt.getTime(), night = (tm < sr || tm >= ss);
-    cols.push({ t: tm, label: (i === 0 ? "Maint." : dt.getHours() + " h"), code: H.weather_code[p], temp: H.temperature_2m[p],
-                prob: H.precipitation_probability ? H.precipitation_probability[p] : null, night: night, type: "hour", now: (i === 0) });
+    var dt = parseLocal(H.time[p]), tm = dt.getTime();
+    var midnight = i > 0 && dt.getHours() === 0;
+    cols.push({ t: tm, label: (i === 0 ? "Maint." : (midnight ? JOURS_C[dt.getDay()] : dt.getHours() + " h")), code: H.weather_code[p], temp: H.temperature_2m[p],
+                prob: H.precipitation_probability ? H.precipitation_probability[p] : null, night: isNight(tm), type: "hour", now: (i === 0), day: midnight });
   }
-  if (ss > now.getTime() && cols.length && ss <= cols[cols.length - 1].t) cols.push({ t: ss, label: hhmm(new Date(ss)), type: "sunset" });
+  var last = cols.length ? cols[cols.length - 1].t : 0;
+  for (i = 0; i < suns.length; i++) {
+    if (suns[i].r > now.getTime() && suns[i].r <= last) cols.push({ t: suns[i].r, label: hhmm(new Date(suns[i].r)), type: "rise" });
+    if (suns[i].s > now.getTime() && suns[i].s <= last) cols.push({ t: suns[i].s, label: hhmm(new Date(suns[i].s)), type: "sunset" });
+  }
   cols.sort(function (a, b) { return a.t - b.t; });
-  if (cols.length > 13) cols = cols.slice(0, 13);
-  var h = "";
+
+  var box = el("hours"), colW = Math.floor(box.clientWidth / HOURS_VISIBLE) || 84, h = "";
+  var st = ' style="width:' + colW + 'px"';
   for (i = 0; i < cols.length; i++) {
     var col = cols[i];
-    if (col.type === "sunset") { h += '<div class="hr set"><div class="hl">' + col.label + '</div><div class="hi">' + sunsetMini(42) + '</div><div class="ht">Coucher</div><div class="hp"></div></div>'; continue; }
+    if (col.type === "sunset") { h += '<div class="hr set"' + st + '><div class="hl">' + col.label + '</div><div class="hi">' + sunsetMini(42) + '</div><div class="ht">Coucher</div><div class="hp"></div></div>'; continue; }
+    if (col.type === "rise") { h += '<div class="hr rise"' + st + '><div class="hl">' + col.label + '</div><div class="hi">' + wIcon(0, 42) + '</div><div class="ht">Lever</div><div class="hp"></div></div>'; continue; }
     var ic = (col.night && col.code <= 3) ? moonIcon(col.code, 42) : wIcon(col.code, 42);
     var pr = (col.prob != null && col.prob >= 20) ? (col.prob + " %") : "";
-    h += '<div class="hr' + (col.now ? " now" : "") + '"><div class="hl">' + col.label + '</div><div class="hi">' + ic + '</div><div class="ht">' + Math.round(col.temp) + '°</div><div class="hp">' + pr + '</div></div>';
+    h += '<div class="hr' + (col.now ? " now" : "") + (col.day ? " midn" : "") + '"' + st + '><div class="hl">' + col.label + '</div><div class="hi">' + ic + '</div><div class="ht">' + Math.round(col.temp) + '°</div><div class="hp">' + pr + '</div></div>';
   }
-  el("hours").innerHTML = h;
+  /* on garde la position si quelqu'un vient de faire défiler, sinon retour à « maintenant » */
+  var keep = Date.now() - lastHoursTouch < 90000 ? box.scrollLeft : 0;
+  box.innerHTML = h;
+  box.scrollLeft = keep;
+  hoursFade();
 }
+function hoursFade() { var b = el("hours"); el("hoursFade").className = (b.scrollLeft + b.clientWidth >= b.scrollWidth - 4) ? "end" : ""; }
+el("hours").addEventListener("scroll", function () { lastHoursTouch = Date.now(); hoursFade(); });
+el("hours").addEventListener("touchstart", function () { lastHoursTouch = Date.now(); });
 
 /* ---------- 5 jours ---------- */
 function renderDays() {
@@ -267,7 +299,7 @@ function load() {
     "&minutely_15=precipitation" +
     "&hourly=temperature_2m,weather_code,precipitation_probability" +
     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset" +
-    "&timezone=Europe%2FParis&forecast_days=6";
+    "&timezone=Europe%2FParis&forecast_days=6";   /* 6 jours : assez pour les 48 h de la bande */
   jget("det_wx", url, applyData);
 }
 
