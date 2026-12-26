@@ -41,7 +41,7 @@
 
   /* Colonne gauche : salutation + météo */
   #left { width: 460px; -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; margin-right: 26px; }
-  #hello { font-size: 72px; font-weight: 700; line-height: 0.95; font-variant-numeric: tabular-nums; }   /* l'heure */
+  #hello { cursor: pointer; font-size: 72px; font-weight: 700; line-height: 0.95; font-variant-numeric: tabular-nums; }   /* l'heure */
   #date { font-size: 26px; color: var(--muted); margin-top: 10px; text-transform: capitalize; }
 
   #wcard { margin-top: 22px; -webkit-flex: 1; flex: 1; background: var(--panel); border-radius: 22px; padding: 20px 26px;
@@ -381,6 +381,11 @@ function loadNote() {
 }
 function loadAll() { loadWeather(); loadTides(); loadThermos(); loadNote(); }
 
+/* toucher l'heure → réglages des slides (panneau du shell) */
+el("hello").addEventListener("click", function (e) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  try { if (window.parent && window.parent.openSettings) window.parent.openSettings(); } catch (err) {}
+});
 /* clic → navigue vers la bonne slide (via le shell parent) */
 (function () {
   function go(name) { try { if (window.parent && window.parent.goSlideName) window.parent.goSlideName(name); } catch (e) {} }
