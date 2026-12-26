@@ -41,7 +41,7 @@
 
   /* Colonne gauche : salutation + météo */
   #left { width: 460px; -webkit-flex: none; flex: none; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; margin-right: 26px; }
-  #hello { font-size: 68px; font-weight: 700; line-height: 0.98; }
+  #hello { font-size: 72px; font-weight: 700; line-height: 0.95; font-variant-numeric: tabular-nums; }   /* l'heure */
   #date { font-size: 26px; color: var(--muted); margin-top: 10px; text-transform: capitalize; }
 
   #wcard { margin-top: 22px; -webkit-flex: 1; flex: 1; background: var(--panel); border-radius: 22px; padding: 20px 26px;
@@ -188,12 +188,6 @@ function condText(code) {
   if (code >= 95) return "Orage";
   return "—";
 }
-function greeting(h) {
-  if (h >= 5 && h < 12) return "Bonjour";
-  if (h >= 12 && h < 18) return "Bon après-midi";
-  if (h >= 18 && h < 23) return "Bonsoir";
-  return "Bonne nuit";
-}
 
 var WX = null, TH = null, TIDES = null, lastLoad = null;
 
@@ -204,7 +198,7 @@ function dirFr(deg) { if (deg == null) return ""; var d = ["N", "NE", "E", "SE",
 
 function renderWeather() {
   var now = new Date();
-  el("hello").innerHTML = greeting(now.getHours());
+  el("hello").innerHTML = hhmm(now);   /* l'heure à la place de « Bonjour » */
   el("date").innerHTML = JOURS[now.getDay()] + " " + now.getDate() + " " + MOIS[now.getMonth()];
   if (!WX) { el("wCond").innerHTML = "Météo indisponible"; return; }
   el("wIcon").innerHTML = wIcon(WX.code, 96);
