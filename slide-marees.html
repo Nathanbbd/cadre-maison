@@ -51,8 +51,14 @@
   #curveWrap { position: relative; height: 330px; margin: 0 56px; }
   #curve { display: block; }
 
-  #days { display: -webkit-flex; display: flex; margin: 10px 56px 0; height: 150px; }
-  .day { -webkit-flex: 1; flex: 1; padding: 14px 0 0 16px; border-left: 1px solid var(--line); }
+  /* jours : 6 visibles, on fait glisser du doigt pour voir les suivants */
+  #daysWrap { position: relative; margin: 10px 56px 0; }
+  #days { display: -webkit-flex; display: flex; height: 150px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  #days::-webkit-scrollbar { display: none; }
+  #daysFade { position: absolute; top: 0; right: 0; bottom: 0; width: 70px; pointer-events: none;
+              background: -webkit-linear-gradient(left, rgba(0,0,0,0), var(--panel)); background: linear-gradient(to right, rgba(0,0,0,0), var(--panel)); }
+  #daysFade.end { display: none; }
+  .day { -webkit-flex: none; flex: none; -webkit-box-sizing: border-box; box-sizing: border-box; padding: 14px 0 0 16px; border-left: 1px solid var(--line); overflow: hidden; }
   .day:first-child { border-left: 0; padding-left: 0; }
   .dName { font-size: 19px; color: var(--muted); font-weight: 500; }
   .dCoefs { font-size: 40px; font-weight: 600; margin-top: 4px; white-space: nowrap; }
@@ -85,7 +91,7 @@
 
   <div id="curveWrap"><svg id="curve" width="1168" height="330"></svg></div>
 
-  <div id="days"></div>
+  <div id="daysWrap"><div id="days"></div><div id="daysFade"></div></div>
 
   <div id="credit">Marées : api-maree.fr (CC BY), harmoniques Ifremer / PREVIMER. Prédictions, pas pour la navigation.</div>
   <div id="updated"></div>
@@ -95,7 +101,9 @@
 <script>
 var DATA_URL = "https://maree.boisbourdinnathande.workers.dev/";
 var REFRESH_DATA_MIN = 30;
-var DAYS_SHOWN = 6;
+var DAYS_SHOWN = 6;      /* jours visibles à la fois ; les suivants en faisant glisser */
+var DAYS_MAX = 14;       /* jours au total dans la bande */
+var lastDaysTouch = 0;
 
 /* thème jour/nuit : voir common.js */
 var PAL = {
@@ -264,7 +272,8 @@ function renderDays(now) {
   }
   keys.sort();
   var html = "";
-  for (var d = 0; d < Math.min(DAYS_SHOWN, keys.length); d++) {
+  var box = el("days"), colW = Math.floor(box.clientWidth / DAYS_SHOWN) || 194;
+  for (var d = 0; d < Math.min(DAYS_MAX, keys.length); d++) {
     var key = keys[d], listPM = pm[key] || [], listBM = bm[key] || [];
     var date = (listPM[0] || listBM[0]).date;
     var name = d === 0 ? "Aujourd'hui" : (d === 1 ? "Demain" : JOURS[date.getDay()] + " " + date.getDate());
@@ -274,12 +283,19 @@ function renderDays(now) {
       timesPM.push(hhmm(listPM[j].date));
     }
     for (var b = 0; b < listBM.length; b++) timesBM.push(hhmm(listBM[b].date));
-    html += '<div class="day"><div class="dName">' + name + '</div><div class="dCoefs cond">' + coefs +
+    html += '<div class="day" style="width:' + colW + 'px"><div class="dName">' + name + '</div><div class="dCoefs cond">' + coefs +
       '</div><div class="dPm">PM ' + timesPM.join(" et ") +
       '</div><div class="dBm">BM ' + timesBM.join(" et ") + "</div></div>";
   }
-  el("days").innerHTML = html;
+  /* on garde la position si quelqu'un vient de faire défiler, sinon retour à aujourd'hui */
+  var keep = Date.now() - lastDaysTouch < 90000 ? box.scrollLeft : 0;
+  box.innerHTML = html;
+  box.scrollLeft = keep;
+  daysFade();
 }
+function daysFade() { var b = el("days"); el("daysFade").className = (b.scrollLeft + b.clientWidth >= b.scrollWidth - 4) ? "end" : ""; }
+el("days").addEventListener("scroll", function () { lastDaysTouch = Date.now(); daysFade(); });
+el("days").addEventListener("touchstart", function () { lastDaysTouch = Date.now(); });
 
 function render() {
   if (!EXT.length) return;
