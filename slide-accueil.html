@@ -271,9 +271,8 @@ function renderTides() {
       " · " + (rising ? "PM" : "BM") + " <b>" + hhmm(next.date) + "</b> dans " + dur;
   }
   /* courbe du jour */
-  /* bas de courbe remonté : les libellés de basse mer tiennent sous la courbe
-     sans toucher les heures, rangées tout en bas */
-  var W = 640, H = 300, top = 44, bottom = 214, axisY = H - 6;
+  /* courbe sur toute la hauteur ; les libellés de basse mer vont au-dessus du point */
+  var W = 640, H = 300, top = 44, bottom = 250, axisY = bottom + 26;
   var t0 = now.getTime() - 4 * 3600000, t1 = now.getTime() + 14 * 3600000;
   var lo = 0, hi = 6.2;
   function X(t) { return (t - t0) / (t1 - t0) * W; }
@@ -306,9 +305,9 @@ function renderTides() {
     var ex = X(te), ey = Y(e.height), isPM = e.type === "PM";
     var anchor = ex < 70 ? "start" : (ex > W - 70 ? "end" : "middle");
     s += '<circle cx="' + ex + '" cy="' + ey + '" r="5" fill="' + (isPM ? TC("ink") : TC("sand")) + '"/>';
-    var ty = isPM ? ey - 14 : ey + 24;
+    var ty = isPM ? ey - 14 : ey - 32;   /* BM : heure au-dessus du point, hauteur juste en dessous de l'heure */
     s += '<text x="' + ex + '" y="' + ty + '" fill="' + TC("ink") + '" font-size="19" font-weight="600" text-anchor="' + anchor + '"' + halo + '>' + (isPM ? "PM " : "BM ") + hhmm(e.date) + '</text>';
-    s += '<text x="' + ex + '" y="' + (ty + (isPM ? -20 : 18)) + '" fill="' + TC("muted") + '" font-size="14" text-anchor="' + anchor + '"' + halo + '>' + frn(e.height, 2) + " m" + (isPM && e.coef ? ", coef " + e.coef : "") + '</text>';
+    s += '<text x="' + ex + '" y="' + (ty + (isPM ? -20 : 17)) + '" fill="' + TC("muted") + '" font-size="14" text-anchor="' + anchor + '"' + halo + '>' + frn(e.height, 2) + " m" + (isPM && e.coef ? ", coef " + e.coef : "") + '</text>';
   }
   if (hNow != null) s += '<circle cx="' + X(now.getTime()) + '" cy="' + Y(hNow) + '" r="9" fill="' + TC("gold") + '" stroke="' + TC("panel") + '" stroke-width="3"/>';
   el("tideCurve").innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">' + s + '</svg>';
