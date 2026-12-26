@@ -24,11 +24,19 @@
   #title { -webkit-flex: 1; flex: 1; font-size: 48px; font-weight: 700; line-height: 1; }
   #date { font-size: 24px; color: var(--muted); padding-bottom: 4px; }
 
-  #cols { display: -webkit-flex; display: flex; margin-top: 26px; }
+  /* boutons de jours : Aujourd'hui, Demain, … */
+  #dayTabs { display: -webkit-flex; display: flex; margin-top: 18px; }
+  .dt { -webkit-flex: none; flex: none; height: 48px; padding: 0 18px; margin-right: 8px; border-radius: 24px; cursor: pointer;
+        border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-family: inherit; font-size: 19px; font-weight: 600;
+        display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .dt.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .dtN { margin-left: 8px; font-size: 15px; font-weight: 700; min-width: 22px; height: 22px; line-height: 22px; text-align: center;
+         border-radius: 11px; background: var(--line); color: var(--muted); }
+  .dt.on .dtN { background: rgba(255,255,255,0.25); color: var(--bg); }
+  #cols { display: -webkit-flex; display: flex; margin-top: 22px; }
   #mk { width: 420px; -webkit-flex: none; flex: none; margin-right: 36px; }
   #out { -webkit-flex: 1; flex: 1; min-width: 0; }
   .lbl { font-size: 16px; letter-spacing: 1px; color: var(--faint); text-transform: uppercase; font-weight: 700; margin-bottom: 10px; }
-  .lbl2 { margin-top: 22px; }
 
   .m { background: var(--marketbg); border-radius: 14px; padding: 12px 16px; margin-bottom: 9px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   .m.done { opacity: 0.45; }
@@ -40,13 +48,14 @@
 
   .e { border-bottom: 1px solid var(--line); padding: 12px 0; display: -webkit-flex; display: flex; }
   .e:first-of-type { padding-top: 2px; }
-  .eD { width: 112px; -webkit-flex: none; flex: none; }
+  .eD { width: 122px; -webkit-flex: none; flex: none; }
   .eDay { font-size: 15px; font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: 0.5px; }
   .eTime { font-size: 26px; font-weight: 700; color: var(--accent); line-height: 1.1; }
   .eB { -webkit-flex: 1; flex: 1; min-width: 0; }
   .eN { font-size: 23px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .eC { font-size: 17px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .empty { font-size: 21px; color: var(--muted); padding: 10px 0; }
+  .more { font-size: 18px; color: var(--muted); padding-top: 10px; }
 
   #foot { position: absolute; left: 48px; right: 48px; bottom: 16px; font-size: 13px; color: var(--faint2); }
   #foot span { float: right; }
@@ -55,9 +64,10 @@
 <body>
 <div id="stage">
   <div id="head"><div id="title">Marchés &amp; sorties</div><div id="date"></div></div>
+  <div id="dayTabs"></div>
   <div id="cols">
-    <div id="mk"><div class="lbl" id="mkLbl">Marchés aujourd'hui</div><div id="mkList"></div><div class="lbl lbl2" id="mk2Lbl"></div><div id="mk2List"></div></div>
-    <div id="out"><div class="lbl">À faire dans le coin</div><div id="outList"></div></div>
+    <div id="mk"><div class="lbl" id="mkLbl">Marchés</div><div id="mkList"></div></div>
+    <div id="out"><div class="lbl" id="outLbl">À faire dans le coin</div><div id="outList"></div></div>
   </div>
   <div id="foot">Agenda : DATAtourisme (offices de tourisme). Horaires indicatifs, à vérifier auprès des organisateurs.<span id="src"></span></div>
 </div>
@@ -66,7 +76,6 @@
 <script>
 var AGENDA_URL = "https://agenda-plaine.boisbourdinnathande.workers.dev/";
 var REFRESH_MIN = 60;
-var MAX_OUT = 7;           /* nombre de sorties affichées */
 var MARKET_END_H = 13;     /* un marché du matin est considéré fini après 13 h */
 
 var JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
@@ -82,65 +91,97 @@ function nice(t) { if (t === t.toUpperCase()) { t = t.toLowerCase(); t = t.charA
 function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
 function hm(t) { return t ? t.replace(":", "h") : ""; }
 
+var NB_DAYS = 7;          /* boutons de jours : aujourd'hui + 6 */
+var MAX_OUT = 7;          /* sorties affichées pour un jour */
+var SEL = null, selAt = 0;   /* jour choisi, et quand */
+
 function marketsOn(day) {
   var out = [];
   for (var i = 0; i < EVENTS.length; i++) { var e = EVENTS[i]; if (e.market && e.start <= day && (e.end || e.start) >= day) out.push(e); }
   out.sort(function (a, b) { return (a.time || "") < (b.time || "") ? -1 : 1; });
   return out;
 }
-function marketHtml(list, now, isToday) {
-  var h = "";
-  for (var i = 0; i < list.length && i < 5; i++) {
-    var e = list[i], done = isToday && now.getHours() >= MARKET_END_H && (!e.time || +e.time.slice(0, 2) < 12);
-    h += '<div class="m' + (done ? " done" : "") + '"><div class="mT cond">' + esc(hm(e.time)) + '</div><div><div class="mN">' + esc(nice(e.title)) +
-         '</div><div class="mC">' + esc(e.city) + (done ? " · terminé" : "") + '</div></div></div>';
+/* sorties d'un jour : celles qui ont lieu ce jour-là ; aujourd'hui, sans celles déjà commencées */
+function outingsOn(day, isToday, nowHM) {
+  var out = [];
+  for (var i = 0; i < EVENTS.length; i++) {
+    var e = EVENTS[i];
+    if (e.market || e.start > day || (e.end || e.start) < day) continue;
+    if (isToday && e.start === day && e.time && e.time < nowHM) continue;
+    out.push(e);
   }
-  return h;
+  out.sort(function (a, b) {
+    var ma = a.start < day ? 0 : 1, mb = b.start < day ? 0 : 1;   /* expos en cours d'abord */
+    if (ma !== mb) return ma - mb;
+    return (a.time || "") < (b.time || "") ? -1 : 1;
+  });
+  return out;
+}
+function dayLabel(i, d, short) {
+  if (i === 0) return "Aujourd'hui";
+  if (i === 1) return "Demain";
+  return (short ? JOURS_C[d.getDay()].charAt(0).toUpperCase() + JOURS_C[d.getDay()].slice(1) : JOURS[d.getDay()]) + " " + d.getDate();
 }
 
 function render() {
   var now = new Date();
   el("date").innerHTML = JOURS[now.getDay()] + " " + now.getDate() + " " + MOIS[now.getMonth()];
-  if (!EVENTS) { el("mkList").innerHTML = '<div class="empty">Chargement…</div>'; el("outList").innerHTML = ""; return; }
+  if (!EVENTS) { el("mkList").innerHTML = '<div class="empty">Chargement…</div>'; el("outList").innerHTML = ""; el("dayTabs").innerHTML = ""; return; }
 
-  var today = iso(now), tomorrow = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+  var today = iso(now), nowHM = pad(now.getHours()) + ":" + pad(now.getMinutes()), days = [];
+  for (var k = 0; k < NB_DAYS; k++) { var dd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k); days.push({ iso: iso(dd), d: dd }); }
+  /* retour à aujourd'hui après 90 s sans toucher, ou si le jour choisi est passé */
+  if (!SEL || SEL < today || Date.now() - selAt > 90000) SEL = today;
+  var selIdx = 0;
+  for (k = 0; k < days.length; k++) if (days[k].iso === SEL) selIdx = k;
+  var isToday = SEL === today;
 
-  /* --- marchés : aujourd'hui, puis demain (ou le prochain jour de marché) --- */
-  var mt = marketsOn(today);
-  el("mkList").innerHTML = mt.length ? marketHtml(mt, now, true) : '<div class="ms">Pas de marché aujourd\'hui.</div>';
-  var nextDay = null, nd = null;
-  for (var k = 1; k <= 7 && !nextDay; k++) {
-    var dd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k), ds = iso(dd);
-    if (marketsOn(ds).length) { nextDay = ds; nd = dd; }
+  /* boutons de jours, avec le nombre de choses à faire */
+  var t = "";
+  for (k = 0; k < days.length; k++) {
+    var n = marketsOn(days[k].iso).length + outingsOn(days[k].iso, k === 0, nowHM).length;
+    t += '<button class="dt' + (k === selIdx ? " on" : "") + '" data-day="' + days[k].iso + '">' + dayLabel(k, days[k].d, true) +
+         (n ? '<span class="dtN">' + n + '</span>' : '') + '</button>';
   }
-  if (nextDay) {
-    el("mk2Lbl").innerHTML = nextDay === tomorrow ? "Demain" : JOURS[nd.getDay()] + " " + nd.getDate();
-    el("mk2List").innerHTML = marketHtml(marketsOn(nextDay).slice(0, 3), now, false);
-  } else { el("mk2Lbl").innerHTML = ""; el("mk2List").innerHTML = ""; }
+  el("dayTabs").innerHTML = t;
 
-  /* --- sorties : celles d'aujourd'hui pas encore passées, puis les jours suivants --- */
-  var nowHM = pad(now.getHours()) + ":" + pad(now.getMinutes()), out = [];
-  for (var i = 0; i < EVENTS.length && out.length < MAX_OUT; i++) {
-    var e = EVENTS[i];
-    if (e.market) continue;
-    var day = e.start < today ? today : e.start;
-    if (day === today && e.time && e.start === today && e.time < nowHM) continue;   /* déjà commencé aujourd'hui */
-    out.push({ e: e, day: day });
+  /* marchés du jour choisi */
+  var lbl = selIdx === 0 ? "aujourd'hui" : (selIdx === 1 ? "demain" : dayLabel(selIdx, days[selIdx].d, false));
+  el("mkLbl").innerHTML = "Marchés " + lbl;
+  var mt = marketsOn(SEL), h = "";
+  for (var i = 0; i < mt.length && i < 6; i++) {
+    var e = mt[i], done = isToday && now.getHours() >= MARKET_END_H && (!e.time || +e.time.slice(0, 2) < 12);
+    h += '<div class="m' + (done ? " done" : "") + '"><div class="mT cond">' + esc(hm(e.time)) + '</div><div><div class="mN">' + esc(nice(e.title)) +
+         '</div><div class="mC">' + esc(e.city) + (done ? " · terminé" : "") + '</div></div></div>';
   }
-  if (!out.length) { el("outList").innerHTML = '<div class="empty">Rien de prévu ces prochains jours.</div>'; }
+  el("mkList").innerHTML = h || '<div class="ms">Pas de marché ' + (isToday ? "aujourd'hui" : "ce jour-là") + '.</div>';
+
+  /* sorties du jour choisi */
+  el("outLbl").innerHTML = "À faire " + lbl;
+  var out = outingsOn(SEL, isToday, nowHM);
+  if (!out.length) el("outList").innerHTML = '<div class="empty">Rien de prévu ' + (isToday ? "aujourd'hui" : "ce jour-là") + '.</div>';
   else {
-    var h = "";
-    for (var j = 0; j < out.length; j++) {
-      var o = out[j], p = o.day.split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]);
-      var dl = o.day === today ? "Aujourd'hui" : (o.day === tomorrow ? "Demain" : JOURS_C[d.getDay()] + " " + d.getDate());
-      var multi = o.e.start < today ? "En cours" : "";
-      h += '<div class="e"><div class="eD"><div class="eDay">' + esc(multi || dl) + '</div><div class="eTime cond">' + esc(hm(o.e.time)) + '</div></div>' +
-           '<div class="eB"><div class="eN">' + esc(nice(o.e.title)) + '</div><div class="eC">' + esc(o.e.city) + (o.e.place ? " · " + esc(o.e.place) : "") + '</div></div></div>';
+    h = "";
+    for (var j = 0; j < out.length && j < MAX_OUT; j++) {
+      var o = out[j], multi = o.start < SEL || (o.end && o.end > o.start);
+      var top = multi ? "Jusqu'au " + (+o.end.slice(8, 10)) + "/" + o.end.slice(5, 7) : "";
+      h += '<div class="e"><div class="eD"><div class="eDay">' + esc(top) + '</div><div class="eTime cond">' + esc(hm(o.time)) + '</div></div>' +
+           '<div class="eB"><div class="eN">' + esc(nice(o.title)) + '</div><div class="eC">' + esc(o.city) + (o.place ? " · " + esc(o.place) : "") + '</div></div></div>';
     }
+    if (out.length > MAX_OUT) h += '<div class="more">+ ' + (out.length - MAX_OUT) + ' autre' + (out.length - MAX_OUT > 1 ? "s" : "") + ' ce jour-là</div>';
     el("outList").innerHTML = h;
   }
   el("src").innerHTML = OFF ? "⚠ Hors ligne · agenda du " + hhmm(new Date(OFF)) : (UPD ? "Maj " + hhmm(UPD) : "");
 }
+
+el("dayTabs").addEventListener("click", function (ev) {
+  var t = ev.target;
+  while (t && t !== this && !(t.getAttribute && t.getAttribute("data-day"))) t = t.parentNode;
+  if (!t || t === this) return;
+  SEL = t.getAttribute("data-day"); selAt = Date.now(); render();
+  /* sans toucher pendant 90 s, on revient à aujourd'hui */
+  setTimeout(function () { if (Date.now() - selAt >= 89000) { SEL = null; render(); } }, 90500);
+});
 
 function load() {
   jget("sor_events", AGENDA_URL, function (d, stale, t) {
