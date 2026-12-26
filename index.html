@@ -57,6 +57,10 @@
   #nextLbl { margin-left: auto; padding-right: 8px; font-size: 20px; color: var(--navic); white-space: nowrap; }
   #nextLbl b { color: var(--navink); font-weight: 700; }
   body.paused #nextLbl { visibility: hidden; }
+  /* l'heure, discrète au bout de la barre (masquée sur l'accueil, qui l'affiche en grand) */
+  #navClock { margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--navsep); font-size: 22px; font-weight: 600;
+              color: var(--navic); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #navClock.hide { display: none; }
   #pauseBadge {
     position: absolute; left: 50%; bottom: 70px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
     background: var(--navactive); color: #fff; font-size: 14px; font-weight: 600;
@@ -124,7 +128,7 @@ var PAGES = DEFAULT_PAGES.slice();
 var slides = [], btns = [], N = 0, cur = -1, timer = null, idleTimer = null, start = 0, curDur = 30000, paused = false;
 var PAUSE_MS = 60000;
 var slidesBox = document.getElementById("slides"), navBox = document.getElementById("nav");
-var pauseBadge = document.getElementById("pauseBadge"), curFill = null, nextLbl = null;
+var pauseBadge = document.getElementById("pauseBadge"), curFill = null, nextLbl = null, navClock = null;
 
 function sig(pages) { var o = ""; for (var i = 0; i < pages.length; i++) o += pages[i].id + ":" + pages[i].mode + ":" + pages[i].sec + "|"; return o; }
 
@@ -143,8 +147,8 @@ function buildUI(pages) {
     sh += '<iframe class="slide" id="s' + i + '" src="' + c.src + '"></iframe>';
     nh += '<div class="navBtn" data-i="' + i + '" title="' + c.title + '"><div class="pill"><span class="pf"></span>' + c.icon + '<span class="lbl">' + (c.short || c.title) + '</span></div></div>';
   }
-  slidesBox.innerHTML = sh; navBox.innerHTML = nh + '<div id="nextLbl"></div>';
-  nextLbl = document.getElementById("nextLbl");
+  slidesBox.innerHTML = sh; navBox.innerHTML = nh + '<div id="nextLbl"></div><div id="navClock"></div>';
+  nextLbl = document.getElementById("nextLbl"); navClock = document.getElementById("navClock"); updateClock();
   slides = []; for (i = 0; i < N; i++) slides.push(document.getElementById("s" + i));
   btns = navBox.getElementsByClassName("navBtn");
 
@@ -174,13 +178,21 @@ function show(i) {
   }
   curFill = btns[i].getElementsByClassName("pf")[0] || null;
   if (curFill) curFill.style.width = "0";
-  updateNext();
+  updateNext(); updateClock();
   postActive(PAGES[i].id);
   curDur = Math.max(3, PAGES[i].sec) * 1000;
   start = Date.now();
   if (timer) clearTimeout(timer);
   if (!paused) timer = setTimeout(next, curDur);
 }
+/* heure dans la barre, sauf sur l'accueil */
+function updateClock() {
+  if (!navClock) return;
+  navClock.innerHTML = hhmm(new Date());
+  navClock.className = (cur >= 0 && PAGES[cur] && PAGES[cur].id === "accueil") ? "hide" : "";
+}
+setInterval(updateClock, 5000);
+
 /* « Ensuite : … » : la page suivante de la rotation */
 function updateNext() {
   if (!nextLbl) return;
