@@ -54,20 +54,22 @@
   .navBtn.active .ic { stroke: #ffffff; }
   .navBtn.active .pf, .navBtn.active .lbl { display: block; }
   body.paused .pf { opacity: 0.35; }
-  #nextLbl { margin-left: auto; padding-right: 8px; font-size: 20px; color: var(--navic); white-space: nowrap; }
+  #nextLbl { padding-right: 8px; font-size: 20px; color: var(--navic); white-space: nowrap; }
   #nextLbl b { color: var(--navink); font-weight: 700; }
-  body.paused #nextLbl { visibility: hidden; }
   /* l'heure, discrète au bout de la barre (masquée sur l'accueil, qui l'affiche en grand) */
   #navClock { margin-left: 18px; padding-left: 18px; border-left: 1px solid var(--navsep); font-size: 22px; font-weight: 600;
               color: var(--navic); font-variant-numeric: tabular-nums; white-space: nowrap; }
   #navClock.hide { display: none; }
+  /* pause : dans la barre, entre les onglets et l'heure (à la place de « Ensuite ») */
+  #navRight { margin-left: auto; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   #pauseBadge {
-    position: absolute; left: 50%; bottom: 70px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
-    background: var(--navactive); color: #fff; font-size: 14px; font-weight: 600;
-    padding: 8px 16px; border-radius: 18px; z-index: 12; display: none; cursor: pointer;
-    box-shadow: 0 2px 10px rgba(0,0,0,0.25); white-space: nowrap;
+    display: none; height: 42px; box-sizing: border-box; padding: 0 20px 0 16px; border-radius: 21px; cursor: pointer;
+    background: var(--navactive); color: #fff; font-size: 19px; font-weight: 600; white-space: nowrap;
+    -webkit-align-items: center; align-items: center;
   }
-  body.paused #pauseBadge { display: block; }
+  #pauseBadge svg { width: 18px; height: 18px; margin-right: 10px; display: block; }
+  body.paused #pauseBadge { display: -webkit-flex; display: flex; }
+  body.paused #nextLbl { display: none; }
 
   #blackout { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #000; z-index: 50;
     display: none; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; text-align: center; }
@@ -81,7 +83,6 @@
 <body>
   <div id="slides"></div>
   <div id="nav"></div>
-  <div id="pauseBadge">&#9208; En pause — appuyez pour reprendre</div>
   <div id="blackout"><div id="blackMsg"></div></div>
 
 <script src="common.js"></script>
@@ -130,7 +131,7 @@ var PAGES = DEFAULT_PAGES.slice();
 var slides = [], btns = [], N = 0, cur = -1, timer = null, idleTimer = null, start = 0, curDur = 30000, paused = false;
 var PAUSE_MS = 60000;
 var slidesBox = document.getElementById("slides"), navBox = document.getElementById("nav");
-var pauseBadge = document.getElementById("pauseBadge"), curFill = null, nextLbl = null, navClock = null;
+var pauseBadge = null, curFill = null, nextLbl = null, navClock = null;
 
 function sig(pages) { var o = ""; for (var i = 0; i < pages.length; i++) o += pages[i].id + ":" + pages[i].mode + ":" + pages[i].sec + "|"; return o; }
 
@@ -153,7 +154,9 @@ function buildUI(pages) {
     sh += '<iframe class="slide" id="s' + i + '" src="' + c.src + '"></iframe>';
     nh += '<div class="navBtn" data-i="' + i + '" title="' + c.title + '"><div class="pill"><span class="pf"></span>' + c.icon + '<span class="lbl">' + (c.short || c.title) + '</span></div></div>';
   }
-  slidesBox.innerHTML = sh; navBox.innerHTML = nh + '<div id="nextLbl"></div><div id="navClock"></div>';
+  slidesBox.innerHTML = sh; navBox.innerHTML = nh + '<div id="navRight"><div id="pauseBadge"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="2" width="4" height="14" rx="1" fill="#fff"/><rect x="11" y="2" width="4" height="14" rx="1" fill="#fff"/></svg>En pause · toucher pour reprendre</div><div id="nextLbl"></div><div id="navClock"></div></div>';
+  pauseBadge = document.getElementById("pauseBadge");
+  pauseBadge.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); resumeRotation(); };
   nextLbl = document.getElementById("nextLbl"); navClock = document.getElementById("navClock"); updateClock();
   slides = []; for (i = 0; i < N; i++) slides.push(document.getElementById("s" + i));
   btns = navBox.getElementsByClassName("navBtn");
@@ -235,7 +238,6 @@ function attachTouch(fr) {
   try { var d = fr.contentDocument || (fr.contentWindow && fr.contentWindow.document); if (!d) return;
     d.addEventListener("touchstart", pauseRotation, true); d.addEventListener("mousedown", pauseRotation, true); } catch (e) {}
 }
-pauseBadge.onclick = function () { resumeRotation(); };
 document.addEventListener("touchstart", pauseRotation, true);
 
 buildUI(PAGES);
