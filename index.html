@@ -6,12 +6,12 @@
 <title>Cadre maison — La Plaine-sur-Mer</title>
 <style>
   :root {
-    --shellbg:#000; --navbg:rgba(10,22,30,0.72); --navsep:rgba(255,255,255,0.14);
-    --navic:#cdd9de; --navactive:#2e6f86; --prog:#7cc4d6;
+    --shellbg:#000; --navbg:#0b1f29; --navsep:rgba(255,255,255,0.14);
+    --navic:#cdd9de; --navactive:#2e6f86; --prog:#7cc4d6; --navink:#eef3f1;
   }
   :root[data-theme="light"] {
-    --shellbg:#f2f6fb; --navbg:rgba(255,255,255,0.88); --navsep:rgba(20,37,74,0.10);
-    --navic:#55657f; --navactive:#2c5aa0; --prog:#2c5aa0;
+    --shellbg:#f2f6fb; --navbg:#ffffff; --navsep:rgba(20,37,74,0.10);
+    --navic:#55657f; --navactive:#2c5aa0; --prog:#2c5aa0; --navink:#14254a;
   }
   html { touch-action: manipulation; }
   html, body { margin: 0; height: 100%; background: var(--shellbg); overflow: hidden; }
@@ -28,28 +28,35 @@
     -webkit-transition: opacity 0.6s ease, visibility 0s;
     transition: opacity 0.6s ease, visibility 0s; }
 
+  /* barre d'onglets : icônes, l'onglet affiché se déplie en pastille avec son nom
+     et la progression de la rotation ; « Ensuite : … » à droite */
   #nav {
-    position: absolute; bottom: 0; left: 0; right: 0; height: 40px;
-    background: var(--navbg);
-    display: -webkit-flex; display: flex; -webkit-flex-direction: row; flex-direction: row; z-index: 10;
+    position: absolute; bottom: 0; left: 0; right: 0; height: 40px; box-sizing: border-box; padding: 0 12px;
+    background: var(--navbg); border-top: 1px solid var(--navsep);
+    display: -webkit-flex; display: flex; -webkit-flex-direction: row; flex-direction: row;
+    -webkit-align-items: center; align-items: center; z-index: 10;
   }
   .navBtn {
-    -webkit-flex: 1; flex: 1; height: 100%;
+    -webkit-flex: none; flex: none; height: 100%; min-width: 58px; margin-right: 4px;
     display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
-    -webkit-justify-content: center; justify-content: center;
-    cursor: pointer; border-right: 1px solid var(--navsep);
+    -webkit-justify-content: center; justify-content: center; cursor: pointer;
+  }
+  .pill {
+    position: relative; overflow: hidden; height: 32px; border-radius: 16px; padding: 0 10px;
+    display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
     -webkit-transition: background 0.25s ease; transition: background 0.25s ease;
   }
-  .navBtn:last-child { border-right: 0; }
-  .navBtn svg { width: 22px; height: 22px; display: block; }
-  .navBtn .ic { fill: none; stroke: var(--navic); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .navBtn.active { background: var(--navactive); }
+  .pill svg { position: relative; width: 22px; height: 22px; display: block; }
+  .pill .ic { fill: none; stroke: var(--navic); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .pf { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: rgba(255,255,255,0.2); }
+  .lbl { display: none; position: relative; margin-left: 8px; font-size: 16px; font-weight: 700; color: #ffffff; white-space: nowrap; }
+  .navBtn.active .pill { background: var(--navactive); padding: 0 16px 0 12px; }
   .navBtn.active .ic { stroke: #ffffff; }
-
-  #prog { position: absolute; bottom: 40px; left: 0; right: 0; height: 2px; z-index: 11; }
-  #progFill { height: 100%; width: 0; background: var(--prog); }
-  body.paused #progFill { opacity: 0.3; }
-
+  .navBtn.active .pf, .navBtn.active .lbl { display: block; }
+  body.paused .pf { opacity: 0.35; }
+  #nextLbl { margin-left: auto; padding-right: 6px; font-size: 15px; color: var(--navic); white-space: nowrap; }
+  #nextLbl b { color: var(--navink); font-weight: 700; }
+  body.paused #nextLbl { visibility: hidden; }
   #pauseBadge {
     position: absolute; left: 50%; bottom: 52px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
     background: var(--navactive); color: #fff; font-size: 14px; font-weight: 600;
@@ -70,7 +77,6 @@
 <body>
   <div id="slides"></div>
   <div id="nav"></div>
-  <div id="prog"><div id="progFill"></div></div>
   <div id="pauseBadge">&#9208; En pause — appuyez pour reprendre</div>
   <div id="blackout"><div id="blackMsg"></div></div>
 
@@ -78,13 +84,13 @@
 <script>
 /* ======================= Catalogue des pages ======================= */
 var CATALOG = {
-  "accueil":      { src: "slide-accueil.html",      title: "Accueil",         icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M4 11.5 12 4l8 7.5"/><path class="ic" d="M6 10.5V20h12v-9.5"/><path class="ic" d="M10 20v-5h4v5"/></svg>' },
-  "marees":       { src: "slide-marees.html",       title: "Marées",          icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M2 15c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2M2 20c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2"/></svg>' },
-  "meteo-marine": { src: "meteo-mariniere.html",    title: "Météo marine",    icon: '<svg viewBox="0 0 24 24"><circle class="ic" cx="9" cy="8.5" r="3"/><path class="ic" d="M9 3.6v1.5M4.1 8.5h1.5M5.3 4.8l1.1 1.1M12.7 4.8l-1.1 1.1"/><path class="ic" d="M7.5 19h9.3a3.1 3.1 0 0 0 .1-6.2 4 4 0 0 0-7.6-1A3.3 3.3 0 0 0 7.5 19z"/></svg>' },
-  "meteo":        { src: "slide-meteo-detail.html", title: "Météo détaillée", icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M7 15h9.3a3.1 3.1 0 0 0 .1-6.2 4 4 0 0 0-7.6-1A3.3 3.3 0 0 0 7 15z"/><path class="ic" d="M8.5 18l-1 2.5M12 18l-1 2.5M15.5 18l-1 2.5"/></svg>' },
-  "retour":       { src: "slide-retour.html",       title: "Retour",          icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M3 15v-2.6l2.2-4.1a1.6 1.6 0 0 1 1.4-.8h6.3a1.6 1.6 0 0 1 1.2.6L17.9 11H20a1 1 0 0 1 1 1v3"/><path class="ic" d="M3 15h2.2M9.4 15h5.2M18.8 15H21M8 11h6.2"/><circle class="ic" cx="7.3" cy="15.2" r="1.8"/><circle class="ic" cx="16.7" cy="15.2" r="1.8"/></svg>' },
-  "bateau":       { src: "slide-bateau.html",        title: "Sortie bateau",   icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M3 17h16l-2.2 3H5.2z"/><path class="ic" d="M12 4v10"/><path class="ic" d="M12 5l6 8h-6z"/></svg>' },
-  "sorties":      { src: "slide-sorties.html",       title: "Marchés et sorties", icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M4 9h16l-1.4 10.2a1.5 1.5 0 0 1-1.5 1.3H6.9a1.5 1.5 0 0 1-1.5-1.3z"/><path class="ic" d="M8.5 9 11 4M15.5 9 13 4"/></svg>' }
+  "accueil":      { src: "slide-accueil.html",      short: "Accueil", title: "Accueil",         icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M4 11.5 12 4l8 7.5"/><path class="ic" d="M6 10.5V20h12v-9.5"/><path class="ic" d="M10 20v-5h4v5"/></svg>' },
+  "marees":       { src: "slide-marees.html",       short: "Marées", title: "Marées",          icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M2 15c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2M2 20c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 4-2"/></svg>' },
+  "meteo-marine": { src: "meteo-mariniere.html",    short: "Météo mer", title: "Météo marine",    icon: '<svg viewBox="0 0 24 24"><circle class="ic" cx="9" cy="8.5" r="3"/><path class="ic" d="M9 3.6v1.5M4.1 8.5h1.5M5.3 4.8l1.1 1.1M12.7 4.8l-1.1 1.1"/><path class="ic" d="M7.5 19h9.3a3.1 3.1 0 0 0 .1-6.2 4 4 0 0 0-7.6-1A3.3 3.3 0 0 0 7.5 19z"/></svg>' },
+  "meteo":        { src: "slide-meteo-detail.html", short: "Météo", title: "Météo détaillée", icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M7 15h9.3a3.1 3.1 0 0 0 .1-6.2 4 4 0 0 0-7.6-1A3.3 3.3 0 0 0 7 15z"/><path class="ic" d="M8.5 18l-1 2.5M12 18l-1 2.5M15.5 18l-1 2.5"/></svg>' },
+  "retour":       { src: "slide-retour.html",       short: "Retour", title: "Retour",          icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M3 15v-2.6l2.2-4.1a1.6 1.6 0 0 1 1.4-.8h6.3a1.6 1.6 0 0 1 1.2.6L17.9 11H20a1 1 0 0 1 1 1v3"/><path class="ic" d="M3 15h2.2M9.4 15h5.2M18.8 15H21M8 11h6.2"/><circle class="ic" cx="7.3" cy="15.2" r="1.8"/><circle class="ic" cx="16.7" cy="15.2" r="1.8"/></svg>' },
+  "bateau":       { src: "slide-bateau.html",        short: "Bateau", title: "Sortie bateau",   icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M3 17h16l-2.2 3H5.2z"/><path class="ic" d="M12 4v10"/><path class="ic" d="M12 5l6 8h-6z"/></svg>' },
+  "sorties":      { src: "slide-sorties.html",       short: "Sorties", title: "Marchés et sorties", icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M4 9h16l-1.4 10.2a1.5 1.5 0 0 1-1.5 1.3H6.9a1.5 1.5 0 0 1-1.5-1.3z"/><path class="ic" d="M8.5 9 11 4M15.5 9 13 4"/></svg>' }
 };
 /* Config par défaut (repli si le Worker est injoignable) */
 var DEFAULT_PAGES = [
@@ -120,7 +126,7 @@ var PAGES = DEFAULT_PAGES.slice();
 var slides = [], btns = [], N = 0, cur = -1, timer = null, idleTimer = null, start = 0, curDur = 30000, paused = false;
 var PAUSE_MS = 60000;
 var slidesBox = document.getElementById("slides"), navBox = document.getElementById("nav");
-var progFill = document.getElementById("progFill"), pauseBadge = document.getElementById("pauseBadge");
+var pauseBadge = document.getElementById("pauseBadge"), curFill = null, nextLbl = null;
 
 function sig(pages) { var o = ""; for (var i = 0; i < pages.length; i++) o += pages[i].id + ":" + pages[i].mode + ":" + pages[i].sec + "|"; return o; }
 
@@ -137,9 +143,10 @@ function buildUI(pages) {
   for (i = 0; i < N; i++) {
     var c = CATALOG[valid[i].id];
     sh += '<iframe class="slide" id="s' + i + '" src="' + c.src + '"></iframe>';
-    nh += '<div class="navBtn" data-i="' + i + '" title="' + c.title + '">' + c.icon + '</div>';
+    nh += '<div class="navBtn" data-i="' + i + '" title="' + c.title + '"><div class="pill"><span class="pf"></span>' + c.icon + '<span class="lbl">' + (c.short || c.title) + '</span></div></div>';
   }
-  slidesBox.innerHTML = sh; navBox.innerHTML = nh;
+  slidesBox.innerHTML = sh; navBox.innerHTML = nh + '<div id="nextLbl"></div>';
+  nextLbl = document.getElementById("nextLbl");
   slides = []; for (i = 0; i < N; i++) slides.push(document.getElementById("s" + i));
   btns = navBox.getElementsByClassName("navBtn");
 
@@ -167,11 +174,21 @@ function show(i) {
     if (k === i) { slides[k].className = "slide on"; btns[k].className = "navBtn active"; }
     else { slides[k].className = "slide"; btns[k].className = "navBtn"; }
   }
+  curFill = btns[i].getElementsByClassName("pf")[0] || null;
+  if (curFill) curFill.style.width = "0";
+  updateNext();
   postActive(PAGES[i].id);
   curDur = Math.max(3, PAGES[i].sec) * 1000;
   start = Date.now();
   if (timer) clearTimeout(timer);
   if (!paused) timer = setTimeout(next, curDur);
+}
+/* « Ensuite : … » : la page suivante de la rotation */
+function updateNext() {
+  if (!nextLbl) return;
+  var list = rotationList(), idx = list.indexOf(cur);
+  var nx = list.length ? list[idx === -1 ? 0 : (idx + 1) % list.length] : -1;
+  nextLbl.innerHTML = (nx >= 0 && nx !== cur) ? 'Ensuite : <b>' + (CATALOG[PAGES[nx].id].short || CATALOG[PAGES[nx].id].title) + '</b>' : '';
 }
 function next() {
   var list = rotationList(); if (!list.length) { if (timer) clearTimeout(timer); return; }
@@ -195,7 +212,7 @@ function resumeRotation() {
   show(inRotation(PAGES[cur]) ? cur : (rotationList()[0] || 0));
 }
 function loop() {
-  if (!paused) progFill.style.width = (Math.min(1, (Date.now() - start) / curDur) * 100) + "%";
+  if (!paused && curFill) curFill.style.width = (Math.min(1, (Date.now() - start) / curDur) * 100) + "%";
   window.requestAnimationFrame ? requestAnimationFrame(loop) : setTimeout(loop, 100);
 }
 function attachTouch(fr) {
