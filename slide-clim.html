@@ -92,6 +92,7 @@ var OFFLINE = false;
 var pendingSet = {};  /* consigne en cours de reglage, pas encore envoyee */
 var setTimer = {};    /* minuteur de temporisation par clim */
 var SET_DELAY = 1000; /* on attend 1 s apres le dernier appui avant d'envoyer */
+var LOCK = {};        /* protege l'etat optimiste du rafraichissement pendant qques secondes */
 
 function esc(x){ return (""+x).replace(/[<>&]/g, function(m){ return {"<":"&lt;",">":"&gt;","&":"&amp;"}[m]; }); }
 
@@ -99,7 +100,9 @@ function card(name){
   var s = STATE[name] || {};
   var dead = s.online === false || s.on === undefined;
   var on = !!s.on, mode = s.mode || "hot";
-  var set = (pendingSet[name] !== undefined) ? pendingSet[name] : (s.set !== undefined ? s.set : "--");
+  var set;
+  if (!on) { set = "\u2013\u2013"; }   /* deux traits quand la clim est eteinte */
+  else { set = (pendingSet[name] !== undefined) ? pendingSet[name] : (s.set !== undefined ? s.set : "--"); }
   var cls = "c" + (dead ? " dead" : (on ? " on" : " off"));
   var h = '<div class="'+cls+'" data-clim="'+name+'">';
   h += '<div class="cTop"><div class="cN">'+esc(LABEL[name]||name)+'</div><div class="pw" data-act="power"><div class="k"></div></div></div>';
@@ -125,7 +128,14 @@ function render(){
 
 function load(){
   jsonReq("GET", RELAY + "/api/state", null, function(data){
-    if (data) { STATE = data; OFFLINE = false; } else { OFFLINE = true; }
+    if (data) {
+      var now = (new Date()).getTime();
+      for (var i=0;i<ORDER.length;i++){
+        var nm = ORDER[i];
+        if (LOCK[nm] && LOCK[nm] > now && STATE[nm]) data[nm] = STATE[nm]; /* garde l'etat optimiste recent */
+      }
+      STATE = data; OFFLINE = false;
+    } else { OFFLINE = true; }
     render();
   });
 }
@@ -185,10 +195,20 @@ function setModeAll(m){
     var nm = ORDER[i], st = STATE[nm] || {};
     if (st.online === false) continue;
     if (st.mode === m) continue;
-    st.mode = m; STATE[nm] = st;
+    st.mode = m; STATE[nm] = st; LOCK[nm] = (new Date()).getTime()+4000;
     sendMode(nm, m);
   }
   render();
+}
+/* --- On/Off : on relance si la clim est occupee, pour ne jamais perdre l'appui. --- */
+function sendPower(name, nv){
+  if (BUSY[name]) { setTimeout(function(){ sendPower(name, nv); }, 300); return; }
+  BUSY[name] = true;
+  jsonReq("POST", RELAY + "/api/set", { clim: name, power: nv }, function(res){
+    BUSY[name] = false;
+    if (res) { STATE[name] = res; OFFLINE = false; }
+    render();
+  });
 }
 function sendMode(name, m){
   if (BUSY[name]) { setTimeout(function(){ sendMode(name, m); }, 400); return; }
@@ -211,13 +231,14 @@ el("stage").addEventListener("click", function(ev){
   var name = climEl.getAttribute("data-clim"), act = btn.getAttribute("data-act");
   var s = STATE[name] || {};
   if (s.online === false) return;
-  if (act === "power") { if (BUSY[name]) return; var nv = !s.on; s.on = nv; render(); send(name, { power: nv }); }
+  if (act === "power") { var nv = !s.on; s.on = nv; STATE[name] = s; LOCK[name] = (new Date()).getTime()+4000; render(); sendPower(name, nv); }
   else if (act === "minus" || act === "plus") {
+    if (!s.on) return;   /* clim eteinte : pas de reglage de consigne */
     var base = (pendingSet[name] !== undefined) ? pendingSet[name] : (s.set !== undefined ? s.set : 20);
     var nxt = base + (act === "plus" ? 1 : -1);
     if (nxt < TMIN) nxt = TMIN; if (nxt > TMAX) nxt = TMAX;
     if (nxt === base) return;
-    pendingSet[name] = nxt; render(); scheduleSet(name);   /* affiche tout de suite, envoie plus tard */
+    pendingSet[name] = nxt; LOCK[name] = (new Date()).getTime()+4000; render(); scheduleSet(name);   /* affiche tout de suite, envoie plus tard */
   }
   else if (act === "hot" || act === "cold") {
     setModeAll(act);   /* mode maison : toutes les clims */
