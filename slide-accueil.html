@@ -332,12 +332,16 @@ function buildCols(j) {
   var H = j.hourly, now = new Date(), i, idx = -1;
   for (i = 0; i < H.time.length; i++) { var d = parseLocal(H.time[i]); if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate() && d.getHours() === now.getHours()) { idx = i; break; } }
   if (idx < 0) idx = 0;
-  var sr = (j.daily && j.daily.sunrise) ? parseLocal(j.daily.sunrise[0]).getTime() : 0;
-  var ss = (j.daily && j.daily.sunset) ? parseLocal(j.daily.sunset[0]).getTime() : 0;
+  var SR = (j.daily && j.daily.sunrise) ? j.daily.sunrise : [];
+  var SS = (j.daily && j.daily.sunset) ? j.daily.sunset : [];
+  var today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   var cols = [];
   for (var k = 0; k < 5; k++) {
     var p = idx + k * 2; if (p >= H.time.length) break;
     var dt = parseLocal(H.time[p]), tm = dt.getTime();
+    var di = Math.round((new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime() - today0) / 86400000);
+    if (di < 0) di = 0; if (SR.length && di >= SR.length) di = SR.length - 1;
+    var sr = SR[di] ? parseLocal(SR[di]).getTime() : 0, ss = SS[di] ? parseLocal(SS[di]).getTime() : 0;
     cols.push({ label: dt.getHours() + " h", code: H.weather_code[p], temp: H.temperature_2m[p], night: (sr && ss) ? (tm < sr || tm >= ss) : (dt.getHours() < 7 || dt.getHours() >= 20) });
   }
   return cols;
@@ -360,7 +364,7 @@ function setOffline() { var ot = offT(), b = el("offline"); if (!b) return; if (
 function loadWeather() {
   var url = "https://api.open-meteo.com/v1/forecast?latitude=" + CADRE_LAT + "&longitude=" + CADRE_LON +
     "&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,precipitation_probability,precipitation" +
-    "&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=Europe%2FParis&forecast_days=1";
+    "&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=Europe%2FParis&forecast_days=2";
   jget("acc_weather", url, function (j, stale, t) {
     var c = j.current, d = j.daily;
     WX = { temp: c.temperature_2m, code: c.weather_code, feels: c.apparent_temperature, hum: c.relative_humidity_2m, wind: c.wind_speed_10m, wdir: c.wind_direction_10m, tmax: d.temperature_2m_max[0], tmin: d.temperature_2m_min[0], cols: buildCols(j), hint: rainHint(j) };
