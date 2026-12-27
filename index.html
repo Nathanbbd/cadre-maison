@@ -130,8 +130,7 @@ var CATALOG = {
   "meteo":        { src: "slide-meteo-detail.html", short: "Météo", title: "Météo détaillée", icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M7 15h9.3a3.1 3.1 0 0 0 .1-6.2 4 4 0 0 0-7.6-1A3.3 3.3 0 0 0 7 15z"/><path class="ic" d="M8.5 18l-1 2.5M12 18l-1 2.5M15.5 18l-1 2.5"/></svg>' },
   "retour":       { src: "slide-retour.html",       short: "Retour", title: "Retour",          icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M3 15v-2.6l2.2-4.1a1.6 1.6 0 0 1 1.4-.8h6.3a1.6 1.6 0 0 1 1.2.6L17.9 11H20a1 1 0 0 1 1 1v3"/><path class="ic" d="M3 15h2.2M9.4 15h5.2M18.8 15H21M8 11h6.2"/><circle class="ic" cx="7.3" cy="15.2" r="1.8"/><circle class="ic" cx="16.7" cy="15.2" r="1.8"/></svg>' },
   "bateau":       { src: "slide-bateau.html",        short: "Bateau", title: "Sortie bateau",   icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M3 17h16l-2.2 3H5.2z"/><path class="ic" d="M12 4v10"/><path class="ic" d="M12 5l6 8h-6z"/></svg>' },
-  "sorties":      { src: "slide-sorties.html",       short: "Sorties", title: "Marchés et sorties", icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M4 9h16l-1.4 10.2a1.5 1.5 0 0 1-1.5 1.3H6.9a1.5 1.5 0 0 1-1.5-1.3z"/><path class="ic" d="M8.5 9 11 4M15.5 9 13 4"/></svg>' },
-  "clim":         { src: "slide-clim.html",          short: "Clim", title: "Climatisation",   icon: '<svg viewBox="0 0 24 24"><rect class="ic" x="3" y="4.5" width="18" height="7" rx="2"/><path class="ic" d="M6.5 8.5h4M16 8.5h1.5"/><path class="ic" d="M7 15c0 1.6 1.6 1.6 1.6 3.2M12 15c0 1.6 1.6 1.6 1.6 3.2M17 15c0 1.6 1.6 1.6 1.6 3.2"/></svg>' }
+  "sorties":      { src: "slide-sorties.html",       short: "Sorties", title: "Marchés et sorties", icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M4 9h16l-1.4 10.2a1.5 1.5 0 0 1-1.5 1.3H6.9a1.5 1.5 0 0 1-1.5-1.3z"/><path class="ic" d="M8.5 9 11 4M15.5 9 13 4"/></svg>' }
 };
 /* Config par défaut (repli si le Worker est injoignable) */
 var DEFAULT_PAGES = [
@@ -140,11 +139,10 @@ var DEFAULT_PAGES = [
   { id: "meteo", mode: "rotation", sec: 30 },
   { id: "sorties", mode: "rotation", sec: 30 },
   { id: "bateau", mode: "tab", sec: 30 },
-  { id: "clim", mode: "tab", sec: 30 },
   { id: "retour", mode: "dimanche", sec: 30 }
 ];
 /* Ordre des onglets (et de la rotation), quel que soit l'ordre envoyé par le Worker admin */
-var PAGE_ORDER = ["accueil", "marees", "meteo", "sorties", "bateau", "clim", "retour"];
+var PAGE_ORDER = ["accueil", "marees", "meteo", "sorties", "bateau", "retour"];
 
 /* ======================= Thème jour/nuit ======================= */
 /* calcul du lever/coucher : voir common.js */
@@ -154,7 +152,7 @@ applyTheme(); setInterval(applyTheme, 60000);   /* même rythme que les slides *
 /* Pages ajoutées après la config du Worker admin : tant que le Worker ne les
    liste pas, elles s'ajoutent avec leur réglage par défaut (DEFAULT_PAGES).
    Dès que le Worker les connaît, c'est son réglage qui compte. */
-var NEW_PAGES = ["sorties", "clim"];
+var NEW_PAGES = ["sorties"];
 function withNewPages(pages) {
   var out = pages.slice(), has = {};
   for (var i = 0; i < out.length; i++) has[out[i].id] = true;
@@ -411,45 +409,6 @@ if (ADMIN_URL) { pollState(); setInterval(pollState, 60000); setInterval(applyBl
 /* Filet de sécurité : recharge tout le dashboard une fois par heure. */
 setInterval(function () { try { location.reload(); } catch (e) {} }, 60 * 60 * 1000);
 
-/* Gardien du relais clim : au chargement de la page (donc au démarrage du
-   cadre, quand Fully l'ouvre), si le relais local ne répond pas, on demande
-   à l'appli "Clim Relais" de le lancer via un lien spécial. Ça contourne le
-   blocage du démarrage auto des applis par la ROM. Rien si le relais tourne. */
-(function () {
-  var HEALTH = "http://127.0.0.1:8750/health";
-  var INTENT = "intent://start#Intent;scheme=climrelay;package=com.nathan.climrelay;end";
-  var tries = 0;
-  function ping(cb) {
-    try {
-      var x = new XMLHttpRequest();
-      x.open("GET", HEALTH + "?t=" + Date.now(), true);
-      x.timeout = 2500;
-      x.onload = function () { cb(x.status >= 200 && x.status < 500); };
-      x.onerror = function () { cb(false); };
-      x.ontimeout = function () { cb(false); };
-      x.send();
-    } catch (e) { cb(false); }
-  }
-  function launch() {
-    try {
-      var ifr = document.createElement("iframe");
-      ifr.style.display = "none";
-      ifr.src = INTENT;
-      document.body.appendChild(ifr);
-      setTimeout(function () { try { ifr.parentNode.removeChild(ifr); } catch (e) {} }, 1500);
-    } catch (e) {}
-  }
-  function check() {
-    ping(function (up) {
-      if (up) return;           // relais présent : rien à faire
-      if (tries >= 4) return;   // on abandonne après ~1 min 40
-      tries++;
-      launch();
-      setTimeout(check, 25000); // laisse le relais démarrer (découverte ~15 s)
-    });
-  }
-  setTimeout(check, 3000);      // laisse Fully se poser au démarrage
-})();
 </script>
 </body>
 </html>
