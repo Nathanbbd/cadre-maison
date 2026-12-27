@@ -219,9 +219,7 @@ function renderWeather() {
   el("wIcon").innerHTML = wIcon(WX.code, 96);
   el("wTemp").innerHTML = Math.round(WX.temp) + "<span>°</span>";
   el("wCond").innerHTML = condText(WX.code);
-  var hl = "Max <b>" + Math.round(WX.tmax) + "°</b> · Min <b>" + Math.round(WX.tmin) + "°</b>";
-  if (WATER != null) hl += " · Eau <b>" + frn(WATER, 1) + "°</b>";
-  el("wHL").innerHTML = hl;
+  el("wHL").innerHTML = "Max <b>" + Math.round(WX.tmax) + "°</b> · Min <b>" + Math.round(WX.tmin) + "°</b>";
   var umb = '<svg viewBox="0 0 24 24"><path d="M12 4V2.4"/><path d="M4 11a8 8 0 0 1 16 0z"/><path d="M12 11v7a2.2 2.2 0 0 0 4.3 0.6"/></svg>';
   el("rainHint").innerHTML = umb + WX.hint;
   el("rainHint").style.display = WX.hint ? "flex" : "none";
@@ -229,6 +227,7 @@ function renderWeather() {
   if (WX.feels != null) ch += '<span class="wchip">Ressenti <b>' + Math.round(WX.feels) + '°</b></span>';
   if (WX.wind != null) ch += '<span class="wchip">Vent <b>' + Math.round(WX.wind) + ' km/h ' + dirFr(WX.wdir) + '</b></span>';
   if (WX.hum != null) ch += '<span class="wchip">Humidité <b>' + Math.round(WX.hum) + ' %</b></span>';
+  if (WATER != null) ch += '<span class="wchip">Eau <b>' + frn(WATER, 1) + '°</b></span>';
   el("wChips").innerHTML = ch;
   var h = "";
   for (var i = 0; i < WX.cols.length; i++) {
