@@ -44,6 +44,13 @@
     display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
   .pwOn svg { width:40px; height:40px; }
   .pwOn .ic { stroke:var(--on); stroke-width:2.2; }
+  /* ampoule : lumiere/afficheur de la clim ; ambre = allumee */
+  .lightBtn { width:56px; height:56px; border-radius:28px; margin-right:12px; background:var(--offbg); -webkit-flex:none; flex:none; cursor:pointer;
+    display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
+  .lightBtn svg { width:34px; height:34px; }
+  .lightBtn .ic { stroke:var(--faint); }
+  .lightBtn.lit { background:var(--hotbg); }
+  .lightBtn.lit .ic { stroke:var(--hot); }
 
   .mid { -webkit-flex:none; flex:none; height:316px; text-align:center;
     display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column; }
@@ -98,6 +105,8 @@ var TMIN = 16, TMAX = 30;
 var SUN='<svg viewBox="0 0 24 24"><circle class="ic" cx="12" cy="12" r="4.5"/><path class="ic" d="M12 2.5v2.5M12 19v2.5M2.5 12h2.5M19 12h2.5M5 5l1.8 1.8M17.2 17.2L19 19M19 5l-1.8 1.8M6.8 17.2L5 19"/></svg>';
 var SNOW='<svg viewBox="0 0 24 24"><path class="ic" d="M12 3v18M4.2 7.5L19.8 16.5M19.8 7.5L4.2 16.5M10.2 6h3.6M10.2 18h3.6M5.9 10.6l1.8-3.2M16.3 16.6l1.8-3.2M18.1 10.6l-1.8-3.2M7.7 16.6l-1.8-3.2"/></svg>';
 var POWER='<svg viewBox="0 0 24 24"><path class="ic" d="M12 3v8"/><path class="ic" d="M7.6 6.4a7 7 0 1 0 8.8 0"/></svg>';
+var BULB='<svg viewBox="0 0 24 24"><path class="ic" d="M12 2.5a6.5 6.5 0 0 0-4 11.6V16h8v-1.9a6.5 6.5 0 0 0-4-11.6z"/><path class="ic" d="M9.5 19h5M10.5 21.5h3"/></svg>';
+var LIGHT_DP = "13";   /* DP de la lumiere/afficheur de la clim (booleen) */
 
 /* temperature detectee affichee en vrai (pas d'arrondi a l'entier) : 19,5° */
 function fmtDetect(x){
@@ -121,7 +130,12 @@ function card(name){
   var on = !!s.on, mode = s.mode || "hot";
   var cls = "c" + (dead ? " dead" : (on ? " on" : " off"));
   var h = '<div class="'+cls+'" data-clim="'+name+'">';
-  var pw = on ? '<div class="pwOn" data-act="power">'+POWER+'</div>' : '';   /* allumee : logo power vert ; eteinte : rien */
+  var light = !!(s.raw && s.raw[LIGHT_DP] === true);
+  var pw = "";
+  if (on) {   /* allumee : ampoule (lumiere de la clim) + logo power vert ; eteinte : rien */
+    pw = '<div class="lightBtn'+(light?" lit":"")+'" data-act="light">'+BULB+'</div>'
+       + '<div class="pwOn" data-act="power">'+POWER+'</div>';
+  }
   h += '<div class="cTop"><div class="cN">'+esc(LABEL[name]||name)+'</div>'+pw+'</div>';
   var det = (s.detect !== undefined) ? '<div class="detect">Détectée <b>'+fmtDetect(s.detect)+'°</b></div>' : '<div class="detect">&nbsp;</div>';
   var mid;
@@ -235,6 +249,17 @@ function sendPower(name, nv){
     render();
   });
 }
+/* --- Lumiere de la clim (DP generique) --- */
+function sendLight(name, nv){
+  if (BUSY[name]) { setTimeout(function(){ sendLight(name, nv); }, 300); return; }
+  BUSY[name] = true;
+  var d = {}; d[LIGHT_DP] = nv;
+  jsonReq("POST", RELAY + "/api/set", { clim: name, dps: d }, function(res){
+    BUSY[name] = false;
+    if (res) { STATE[name] = res; OFFLINE = false; }
+    render();
+  });
+}
 function sendMode(name, m){
   if (BUSY[name]) { setTimeout(function(){ sendMode(name, m); }, 400); return; }
   BUSY[name] = true;
@@ -257,6 +282,12 @@ el("stage").addEventListener("click", function(ev){
   var s = STATE[name] || {};
   if (s.online === false) return;
   if (act === "power") { var nv = !s.on; s.on = nv; STATE[name] = s; LOCK[name] = (new Date()).getTime()+4000; render(); sendPower(name, nv); }
+  else if (act === "light") {
+    var nl = !(s.raw && s.raw[LIGHT_DP] === true);
+    if (!s.raw) s.raw = {};
+    s.raw[LIGHT_DP] = nl; STATE[name] = s; LOCK[name] = (new Date()).getTime()+4000; render();
+    sendLight(name, nl);
+  }
   else if (act === "minus" || act === "plus") {
     if (!s.on) return;   /* clim eteinte : pas de reglage de consigne */
     var base = (pendingSet[name] !== undefined) ? pendingSet[name] : (s.set !== undefined ? s.set : 20);
