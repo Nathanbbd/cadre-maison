@@ -228,7 +228,7 @@ function sendSet(name, v){
   jsonReq("POST", RELAY + "/api/set", { clim: name, set: v }, function(res){
     BUSY[name] = false;
     if (res) {
-      STATE[name] = res; OFFLINE = false;
+      res.set = v; STATE[name] = res; OFFLINE = false;   /* garde la consigne envoyee */
       if (pendingSet[name] === v) pendingSet[name] = undefined; /* confirme */
     }
     render();
@@ -252,7 +252,7 @@ function sendPower(name, nv){
   BUSY[name] = true;
   jsonReq("POST", RELAY + "/api/set", { clim: name, power: nv }, function(res){
     BUSY[name] = false;
-    if (res) { STATE[name] = res; OFFLINE = false; }
+    if (res) { res.on = nv; STATE[name] = res; OFFLINE = false; }   /* garde l'etat envoye (evite le retour d'affichage) */
     render();
   });
 }
@@ -263,7 +263,7 @@ function sendLight(name, nv){
   var d = {}; d[LIGHT_DP] = nv;
   jsonReq("POST", RELAY + "/api/set", { clim: name, dps: d }, function(res){
     BUSY[name] = false;
-    if (res) { STATE[name] = res; OFFLINE = false; }
+    if (res) { if (res.raw) res.raw[LIGHT_DP] = nv; STATE[name] = res; OFFLINE = false; }   /* garde la valeur envoyee (evite le retour d'affichage) */
     render();
   });
 }
@@ -272,7 +272,7 @@ function sendMode(name, m){
   BUSY[name] = true;
   jsonReq("POST", RELAY + "/api/set", { clim: name, mode: m }, function(res){
     BUSY[name] = false;
-    if (res) { STATE[name] = res; OFFLINE = false; }
+    if (res) { res.mode = m; STATE[name] = res; OFFLINE = false; }   /* garde le mode envoye */
     render();
   });
 }
