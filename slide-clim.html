@@ -79,7 +79,7 @@
 <script src="common.js"></script>
 <script>
 var RELAY = (location.search.match(/relay=([^&]+)/) || [])[1];
-RELAY = RELAY ? decodeURIComponent(RELAY) : "http://127.0.0.1:8750";
+RELAY = RELAY ? decodeURIComponent(RELAY) : "http://192.168.1.51:8750";  /* relais heberge sur la Google TV */
 var ORDER = ["cuisine", "salon", "dortoir"];
 var LABEL = { cuisine: "Cuisine", salon: "Salon", dortoir: "Dortoir" };
 var TMIN = 16, TMAX = 30;
