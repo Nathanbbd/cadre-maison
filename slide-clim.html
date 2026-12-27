@@ -38,14 +38,14 @@
   .c.dead { opacity:0.45; }
 
   .cTop { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; }
-  .cN { -webkit-flex:1; flex:1; font-size:34px; font-weight:700; }
+  .cN { -webkit-flex:none; flex:none; font-size:34px; font-weight:700; }
   /* bouton power vert quand la clim est allumee (remplace l'interrupteur) ; eteint = pas de bouton */
-  .pwOn { width:56px; height:56px; border-radius:28px; background:var(--onbg); -webkit-flex:none; flex:none; cursor:pointer;
+  .pwOn { width:56px; height:56px; border-radius:28px; background:var(--onbg); margin-left:auto; -webkit-flex:none; flex:none; cursor:pointer;
     display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
   .pwOn svg { width:40px; height:40px; }
   .pwOn .ic { stroke:var(--on); stroke-width:2.2; }
   /* ampoule : lumiere/afficheur de la clim ; ambre = allumee */
-  .lightBtn { width:56px; height:56px; border-radius:28px; margin-right:12px; background:var(--offbg); -webkit-flex:none; flex:none; cursor:pointer;
+  .lightBtn { width:56px; height:56px; border-radius:28px; margin-left:16px; background:var(--offbg); -webkit-flex:none; flex:none; cursor:pointer;
     display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
   .lightBtn svg { width:34px; height:34px; }
   .lightBtn .ic { stroke:var(--faint); }
