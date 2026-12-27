@@ -9,13 +9,13 @@
     --bg:#0c2430; --panel:#0f2a36; --ink:#eef3f1; --muted:#9fb8be; --faint:#7f9ba3;
     --faint2:#5f7f89; --line:#23495a; --accent:#7cc4d6;
     --hot:#f2994a; --hotbg:rgba(242,153,74,0.18); --cold:#6fb7e8; --coldbg:rgba(111,183,232,0.18);
-    --on:#8fd3a0; --offbg:rgba(159,184,190,0.12); --offtrack:#38566a; --onbg:rgba(143,211,160,0.26);
+    --on:#8fd3a0; --offbg:rgba(159,184,190,0.12); --offtrack:#38566a; --onbg:rgba(143,211,160,0.26); --accentbg:rgba(124,196,214,0.18);
   }
   :root[data-theme="light"] {
     --bg:#f2f6fb; --panel:#ffffff; --ink:#14254a; --muted:#55657f; --faint:#6b7a92;
     --faint2:#8b97aa; --line:#dde4ee; --accent:#2c5aa0;
     --hot:#e2762a; --hotbg:rgba(226,118,42,0.14); --cold:#2f7fc0; --coldbg:rgba(47,127,192,0.14);
-    --on:#2f8f6e; --offbg:rgba(85,101,127,0.10); --offtrack:#c4cfdd; --onbg:rgba(60,200,138,0.20);
+    --on:#2f8f6e; --offbg:rgba(85,101,127,0.10); --offtrack:#c4cfdd; --onbg:rgba(60,200,138,0.20); --accentbg:rgba(44,90,160,0.12);
   }
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { width:100%; height:100%; overflow:hidden; background:var(--bg);
@@ -93,6 +93,17 @@
   .m.on.hot .ic { stroke:var(--hot); }
   .m.on.cold { background:var(--coldbg); border-color:var(--cold); color:var(--cold); }
   .m.on.cold .ic { stroke:var(--cold); }
+  /* bouton Ventilation : pleine largeur sous Chaud/Froid */
+  .modesWrap { display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column; }
+  .m.vent { -webkit-flex:none; flex:none; width:100%; height:64px; margin-top:14px; margin-right:0; font-size:22px; }
+  .m.on.vent { background:var(--accentbg); border-color:var(--accent); color:var(--accent); }
+  .m.on.vent .ic { stroke:var(--accent); }
+  /* etat ventilation (pas de consigne) */
+  .ventState { text-align:center; }
+  .ventState svg { width:60px; height:60px; }
+  .ventState .ic { stroke:var(--accent); }
+  .ventLbl { font-size:36px; font-weight:700; color:var(--ink); margin-top:14px; }
+  .ventSub { font-size:17px; color:var(--faint); margin-top:4px; }
 </style>
 </head>
 <body>
@@ -114,6 +125,7 @@ var SNOW='<svg viewBox="0 0 24 24"><path class="ic" d="M12 3v18M4.2 7.5L19.8 16.
 var POWER='<svg viewBox="0 0 24 24"><path class="ic" d="M12 3v8"/><path class="ic" d="M7.6 6.4a7 7 0 1 0 8.8 0"/></svg>';
 var BULB='<svg viewBox="0 0 24 24"><path class="ic" d="M12 2.5a6.5 6.5 0 0 0-4 11.6V16h8v-1.9a6.5 6.5 0 0 0-4-11.6z"/><path class="ic" d="M9.5 19h5M10.5 21.5h3"/></svg>';
 var LIGHT_DP = "13";   /* DP de la lumiere/afficheur de la clim (booleen) */
+var WIND='<svg viewBox="0 0 24 24"><path class="ic" d="M3 8h9.5a2.5 2.5 0 1 0-2.5-2.5"/><path class="ic" d="M3 16h12.5a2.5 2.5 0 1 1-2.5 2.5"/><path class="ic" d="M3 12h6.5a2 2 0 1 0-2-2"/></svg>';
 
 /* temperature detectee affichee en vrai (pas d'arrondi a l'entier) : 19,5° */
 function fmtDetect(x){
@@ -150,14 +162,18 @@ function card(name){
     mid = '<div class="offState"><div class="offLbl" style="font-size:30px">Hors ligne</div></div>';
   } else if (!on) {
     mid = '<div class="offState" data-act="power">'+POWER+'<div class="offLbl">Éteint</div><div class="offSub">touchez pour allumer</div></div>';
+  } else if (mode === "wind") {
+    mid = '<div class="ventState">'+WIND+'<div class="ventLbl">Ventilation</div><div class="ventSub">température non réglable</div></div>';
   } else {
     var set = (pendingSet[name] !== undefined) ? pendingSet[name] : (s.set !== undefined ? s.set : "--");
     mid = '<div class="setBox"><button class="rb" data-act="minus">\u2212</button><div class="temp"><span class="v">'+esc(set)+'</span><span class="d">°</span><div class="u">consigne</div></div><button class="rb" data-act="plus">+</button></div>';
   }
   h += '<div class="mid">'+det+'<div class="midInner">'+mid+'</div></div>';
-  h += '<div class="modes">';
+  h += '<div class="modesWrap"><div class="modes">';
   h += '<button class="m hot'+(mode==="hot"?" on":"")+'" data-act="hot">'+SUN+'Chaud</button>';
   h += '<button class="m cold'+(mode==="cold"?" on":"")+'" data-act="cold">'+SNOW+'Froid</button>';
+  h += '</div>';
+  h += '<button class="m vent'+(mode==="wind"?" on":"")+'" data-act="vent">'+WIND+'Ventilation</button>';
   h += '</div></div>';
   return h;
 }
@@ -311,6 +327,9 @@ el("stage").addEventListener("click", function(ev){
   }
   else if (act === "hot" || act === "cold") {
     setModeAll(act);   /* mode maison : toutes les clims */
+  }
+  else if (act === "vent") {
+    setModeAll("wind");   /* ventilation sur toutes les clims */
   }
 });
 
