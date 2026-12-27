@@ -167,9 +167,15 @@ function render(){
   var sub = el("sub");
   if (OFFLINE) { sub.innerHTML = "\u26A0 relais injoignable"; sub.className = "warn"; }
   else { sub.innerHTML = "La maison"; sub.className = ""; }
-  var html = "";
-  for (var i=0;i<ORDER.length;i++) html += card(ORDER[i]);
+  var html = "", anyOn = false;
+  for (var i=0;i<ORDER.length;i++) {
+    var st = STATE[ORDER[i]];
+    if (st && st.online !== false && st.on) anyOn = true;
+    html += card(ORDER[i]);
+  }
   el("cols").innerHTML = html;
+  var ab = el("allOff");            /* "Tout eteindre" seulement s'il y a une clim allumee */
+  if (ab) ab.style.display = anyOn ? "" : "none";
 }
 
 function load(){
