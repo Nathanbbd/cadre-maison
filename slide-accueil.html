@@ -203,7 +203,8 @@ function condText(code) {
   return "—";
 }
 
-var WX = null, TH = null, TIDES = null, lastLoad = null;
+var WX = null, TH = null, TIDES = null, WATER = null, lastLoad = null;
+var GRAVETTE_LAT = 47.134, GRAVETTE_LON = -2.206;   /* Port de la Gravette (temp. de l'eau) */
 
 function mockThermos() { return [{ name: "Pièce de vie", t: 20 }, { name: "Dortoir", t: 18 }, { name: "Cellier", t: 14 }]; }
 
@@ -218,7 +219,9 @@ function renderWeather() {
   el("wIcon").innerHTML = wIcon(WX.code, 96);
   el("wTemp").innerHTML = Math.round(WX.temp) + "<span>°</span>";
   el("wCond").innerHTML = condText(WX.code);
-  el("wHL").innerHTML = "Max <b>" + Math.round(WX.tmax) + "°</b> · Min <b>" + Math.round(WX.tmin) + "°</b>";
+  var hl = "Max <b>" + Math.round(WX.tmax) + "°</b> · Min <b>" + Math.round(WX.tmin) + "°</b>";
+  if (WATER != null) hl += " · Eau <b>" + frn(WATER, 1) + "°</b>";
+  el("wHL").innerHTML = hl;
   var umb = '<svg viewBox="0 0 24 24"><path d="M12 4V2.4"/><path d="M4 11a8 8 0 0 1 16 0z"/><path d="M12 11v7a2.2 2.2 0 0 0 4.3 0.6"/></svg>';
   el("rainHint").innerHTML = umb + WX.hint;
   el("rainHint").style.display = WX.hint ? "flex" : "none";
@@ -393,7 +396,13 @@ function loadNote() {
   };
   x.send();
 }
-function loadAll() { loadWeather(); loadTides(); loadThermos(); loadNote(); }
+function loadWater() {
+  var url = "https://marine-api.open-meteo.com/v1/marine?latitude=" + GRAVETTE_LAT + "&longitude=" + GRAVETTE_LON + "&current=sea_surface_temperature&timezone=Europe%2FParis";
+  jget("acc_water", url, function (j, stale, t) {
+    if (j && j.current && j.current.sea_surface_temperature != null) { WATER = j.current.sea_surface_temperature; render(); }
+  });
+}
+function loadAll() { loadWeather(); loadTides(); loadThermos(); loadNote(); loadWater(); }
 
 /* toucher l'heure → réglages des slides (panneau du shell) */
 el("hello").addEventListener("click", function (e) {
