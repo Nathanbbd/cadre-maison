@@ -329,7 +329,9 @@ el("stage").addEventListener("click", function(ev){
     setModeAll(act);   /* mode maison : toutes les clims */
   }
   else if (act === "vent") {
-    setModeAll("wind");   /* ventilation sur toutes les clims */
+    if (s.online === false) return;
+    s.mode = "wind"; STATE[name] = s; LOCK[name] = (new Date()).getTime()+4000; render();
+    sendMode(name, "wind");   /* ventilation : seulement cette clim (independante) */
   }
 });
 
