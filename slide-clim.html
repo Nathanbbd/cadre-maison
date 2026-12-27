@@ -25,8 +25,15 @@
     display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column; }
 
   #head { display:-webkit-flex; display:flex; -webkit-align-items:flex-end; align-items:flex-end; margin-bottom:22px; -webkit-flex:none; flex:none; }
-  #title { -webkit-flex:1; flex:1; font-size:46px; font-weight:700; line-height:1; }
-  #sub { font-size:21px; color:var(--muted); padding-bottom:3px; }
+  #title { -webkit-flex:none; flex:none; font-size:46px; font-weight:700; line-height:1; }
+  #allOff { margin-left:24px; margin-bottom:5px; -webkit-flex:none; flex:none; cursor:pointer; font-family:inherit;
+    -webkit-appearance:none; appearance:none; background:var(--offbg); border:1px solid var(--line); border-radius:16px;
+    padding:9px 18px 9px 14px; font-size:19px; font-weight:600; color:var(--muted);
+    display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; }
+  #allOff svg { width:22px; height:22px; margin-right:9px; }
+  #allOff:active { background:var(--hotbg); border-color:var(--hot); color:var(--hot); }
+  #allOff:active .ic { stroke:var(--hot); }
+  #sub { margin-left:auto; font-size:21px; color:var(--muted); padding-bottom:3px; }
   #sub.warn { color:var(--hot); }
 
   #cols { -webkit-flex:1; flex:1; display:-webkit-flex; display:flex; }
@@ -90,7 +97,7 @@
 </head>
 <body>
 <div id="stage">
-  <div id="head"><div id="title">Climatisation</div><div id="sub">La maison</div></div>
+  <div id="head"><div id="title">Climatisation</div><button id="allOff"><svg viewBox="0 0 24 24"><path class="ic" d="M12 3v8"/><path class="ic" d="M7.6 6.4a7 7 0 1 0 8.8 0"/></svg>Tout éteindre</button><div id="sub">La maison</div></div>
   <div id="cols"></div>
 </div>
 
@@ -300,6 +307,19 @@ el("stage").addEventListener("click", function(ev){
     setModeAll(act);   /* mode maison : toutes les clims */
   }
 });
+
+/* bouton "Tout eteindre" : coupe toutes les clims allumees */
+function allOff(){
+  for (var i=0;i<ORDER.length;i++){
+    var nm = ORDER[i], st = STATE[nm] || {};
+    if (st.online === false || !st.on) continue;
+    st.on = false; STATE[nm] = st; LOCK[nm] = (new Date()).getTime()+4000;
+    sendPower(nm, false);
+  }
+  render();
+}
+var _allOff = el("allOff");
+if (_allOff) _allOff.addEventListener("click", function(){ allOff(); });
 
 /* rafraichit l'etat regulierement quand la slide est visible (~6 s) */
 cadreSlide("clim", { render: render, load: load, refreshMin: 0.1 });
