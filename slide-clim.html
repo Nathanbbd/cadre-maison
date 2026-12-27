@@ -9,13 +9,13 @@
     --bg:#0c2430; --panel:#0f2a36; --ink:#eef3f1; --muted:#9fb8be; --faint:#7f9ba3;
     --faint2:#5f7f89; --line:#23495a; --accent:#7cc4d6;
     --hot:#f2994a; --hotbg:rgba(242,153,74,0.18); --cold:#6fb7e8; --coldbg:rgba(111,183,232,0.18);
-    --on:#8fd3a0; --offbg:rgba(159,184,190,0.12); --offtrack:#38566a;
+    --on:#8fd3a0; --offbg:rgba(159,184,190,0.12); --offtrack:#38566a; --onbg:rgba(143,211,160,0.18);
   }
   :root[data-theme="light"] {
     --bg:#f2f6fb; --panel:#ffffff; --ink:#14254a; --muted:#55657f; --faint:#6b7a92;
     --faint2:#8b97aa; --line:#dde4ee; --accent:#2c5aa0;
     --hot:#e2762a; --hotbg:rgba(226,118,42,0.14); --cold:#2f7fc0; --coldbg:rgba(47,127,192,0.14);
-    --on:#2f8f6e; --offbg:rgba(85,101,127,0.10); --offtrack:#c4cfdd;
+    --on:#2f8f6e; --offbg:rgba(85,101,127,0.10); --offtrack:#c4cfdd; --onbg:rgba(47,143,110,0.12);
   }
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { width:100%; height:100%; overflow:hidden; background:var(--bg);
@@ -39,13 +39,17 @@
 
   .cTop { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; }
   .cN { -webkit-flex:1; flex:1; font-size:34px; font-weight:700; }
-  .pw { width:80px; height:44px; border-radius:22px; background:var(--offtrack); border:1px solid var(--line); position:relative; -webkit-flex:none; flex:none; cursor:pointer; }
-  .pw .k { position:absolute; top:3px; left:4px; width:36px; height:36px; border-radius:18px; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,0.35); -webkit-transition:left .15s; transition:left .15s; }
-  .c.on .pw { background:var(--on); border-color:var(--on); }
-  .c.on .pw .k { left:38px; }
+  /* bouton power vert quand la clim est allumee (remplace l'interrupteur) ; eteint = pas de bouton */
+  .pwOn { width:56px; height:56px; border-radius:28px; background:var(--onbg); -webkit-flex:none; flex:none; cursor:pointer;
+    display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
+  .pwOn svg { width:40px; height:40px; }
+  .pwOn .ic { stroke:var(--on); stroke-width:2.2; }
 
-  .mid { text-align:center; }
-  .detect { font-size:20px; color:var(--faint); margin-bottom:10px; }
+  .mid { -webkit-flex:none; flex:none; height:316px; text-align:center;
+    display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column; }
+  .midInner { -webkit-flex:1; flex:1; display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column;
+    -webkit-justify-content:center; justify-content:center; }
+  .detect { font-size:20px; color:var(--faint); -webkit-flex:none; flex:none; height:30px; }
   .detect b { color:var(--muted); font-weight:700; font-size:23px; }
   .setBox { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
   .rb { width:92px; height:92px; border-radius:46px; border:2px solid var(--line); background:transparent; color:var(--ink);
@@ -58,7 +62,7 @@
   .c.off .temp .v { color:var(--faint2); }
 
   /* etat eteint / hors ligne : bloc centre propre a la place de la consigne */
-  .offState { text-align:center; padding:30px 0; }
+  .offState { text-align:center; }
   .offState svg { width:58px; height:58px; }
   .offState .ic { stroke:var(--muted); stroke-width:1.8; }
   .offLbl { font-size:42px; font-weight:700; color:var(--muted); margin-top:16px; letter-spacing:0.5px; }
@@ -117,7 +121,8 @@ function card(name){
   var on = !!s.on, mode = s.mode || "hot";
   var cls = "c" + (dead ? " dead" : (on ? " on" : " off"));
   var h = '<div class="'+cls+'" data-clim="'+name+'">';
-  h += '<div class="cTop"><div class="cN">'+esc(LABEL[name]||name)+'</div><div class="pw" data-act="power"><div class="k"></div></div></div>';
+  var pw = on ? '<div class="pwOn" data-act="power">'+POWER+'</div>' : '';   /* allumee : logo power vert ; eteinte : rien */
+  h += '<div class="cTop"><div class="cN">'+esc(LABEL[name]||name)+'</div>'+pw+'</div>';
   var det = (s.detect !== undefined) ? '<div class="detect">Détectée <b>'+fmtDetect(s.detect)+'°</b></div>' : '<div class="detect">&nbsp;</div>';
   var mid;
   if (dead) {
@@ -128,7 +133,7 @@ function card(name){
     var set = (pendingSet[name] !== undefined) ? pendingSet[name] : (s.set !== undefined ? s.set : "--");
     mid = '<div class="setBox"><button class="rb" data-act="minus">\u2212</button><div class="temp"><span class="v">'+esc(set)+'</span><span class="d">°</span><div class="u">consigne</div></div><button class="rb" data-act="plus">+</button></div>';
   }
-  h += '<div class="mid">'+det+mid+'</div>';
+  h += '<div class="mid">'+det+'<div class="midInner">'+mid+'</div></div>';
   h += '<div class="modes">';
   h += '<button class="m hot'+(mode==="hot"?" on":"")+'" data-act="hot">'+SUN+'Chaud</button>';
   h += '<button class="m cold'+(mode==="cold"?" on":"")+'" data-act="cold">'+SNOW+'Froid</button>';
