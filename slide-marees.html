@@ -61,6 +61,7 @@
   .day { -webkit-flex: none; flex: none; -webkit-box-sizing: border-box; box-sizing: border-box; padding: 14px 0 0 16px; border-left: 1px solid var(--line); overflow: hidden; }
   .day:first-child { border-left: 0; padding-left: 0; }
   .dName { font-size: 19px; color: var(--muted); font-weight: 500; }
+  .dFete { display: block; font-size: 12.5px; color: var(--faint2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 12px; }
   .dCoefs { font-size: 40px; font-weight: 600; margin-top: 4px; white-space: nowrap; }
   .dCoefs span { display: inline-block; min-width: 58px; }
   .dCoefs .gm { color: var(--gold); }
@@ -116,6 +117,22 @@ function C(k) { return PAL[currentTheme()][k]; }
 
 /* ---------- utilitaires ---------- */
 var JOURS = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
+/* Fete / prenom du jour (calendrier francais), un par date */
+var FETES = [
+  "Jour de l'An|Basile|Geneviève|Odilon|Édouard|Mélaine|Raymond|Lucien|Alix|Guillaume|Pauline|Tatiana|Yvette|Nina|Rémi|Marcel|Roseline|Prisca|Marius|Sébastien|Agnès|Vincent|Barnard|François|Conv. de Paul|Paule|Angèle|Thomas d'Aquin|Gildas|Martine|Marcelle",
+  "Ella|Chandeleur|Blaise|Véronique|Agathe|Gaston|Eugénie|Jacqueline|Apolline|Arnaud|N.-D. de Lourdes|Félix|Béatrice|Valentin|Claude|Julienne|Alexis|Bernadette|Gabin|Aimée|Pierre-Damien|Isabelle|Lazare|Modeste|Roméo|Nestor|Honorine|Romain|Auguste",
+  "Aubin|Charles le Bon|Guénolé|Casimir|Olive|Colette|Félicité|Jean de Dieu|Françoise|Vivien|Rosine|Justine|Rodrigue|Mathilde|Louise|Bénédicte|Patrice|Cyrille|Joseph|Herbert|Clémence|Léa|Victorien|Catherine|Annonciation|Larissa|Habib|Gontran|Gwladys|Amédée|Benjamin",
+  "Hugues|Sandrine|Richard|Isidore|Irène|Marcellin|J.-B. de la Salle|Julie|Gautier|Fulbert|Stanislas|Jules|Ida|Maxime|Paterne|Benoît-J.|Anicet|Parfait|Emma|Odette|Anselme|Alexandre|Georges|Fidèle|Marc|Alida|Zita|Valérie|Cath. de Sienne|Robert",
+  "Fête du Travail|Boris|Philippe et Jacques|Sylvain|Judith|Prudence|Gisèle|Désiré|Pacôme|Solange|Estelle|Achille|Rolande|Matthias|Denise|Honoré|Pascal|Éric|Yves|Bernardin|Constantin|Émile|Didier|Donatien|Sophie|Bérenger|Augustin|Germain|Aymard|Ferdinand|Visitation",
+  "Justin|Blandine|Kévin|Clotilde|Igor|Norbert|Gilbert|Médard|Diane|Landry|Barnabé|Guy|Antoine de P.|Élisée|Germaine|J.-F. Régis|Hervé|Léonce|Romuald|Silvère|Rodolphe|Alban|Audrey|Jean-Baptiste|Prosper|Anthelme|Fernand|Irénée|Pierre et Paul|Martial",
+  "Thierry|Martinien|Thomas|Florent|Antoine|Mariette|Raoul|Thibault|Amandine|Ulrich|Benoît|Olivier|Henri et Joël|Camille|Donald|N.-D. du Mt-Carmel|Charlotte|Frédéric|Arsène|Marina|Victor|Marie-Madeleine|Brigitte|Christine|Jacques|Anne et Joachim|Nathalie|Samson|Marthe|Juliette|Ignace",
+  "Alphonse|Julien|Lydie|J.-M. Vianney|Abel|Transfiguration|Gaétan|Dominique|Amour|Laurent|Claire|Clarisse|Hippolyte|Évrard|Assomption|Armel|Hyacinthe|Hélène|Jean Eudes|Bernard|Christophe|Fabrice|Rose de Lima|Barthélemy|Louis|Natacha|Monique|Augustin|Sabine|Fiacre|Aristide",
+  "Gilles|Ingrid|Grégoire|Rosalie|Raïssa|Bertrand|Reine|Nativité de Marie|Alain|Inès|Adelphe|Apollinaire|Aimé|La Croix|Roland|Édith|Renaud|Nadège|Émilie|Davy|Matthieu|Maurice|Constant|Thècle|Hermann|Côme et Damien|Vincent de Paul|Venceslas|Michel|Jérôme",
+  "Thérèse E.J.|Léger|Gérard|François d'Assise|Fleur|Bruno|Serge|Pélagie|Denis|Ghislain|Firmin|Wilfried|Géraud|Juste|Thérèse d'Avila|Edwige|Baudouin|Luc|René|Adeline|Céline|Élodie|Jean de C.|Florentin|Crépin|Dimitri|Émeline|Simon et Jude|Narcisse|Bienvenue|Quentin",
+  "Toussaint|Défunts|Hubert|Charles|Sylvie|Bertille|Carine|Geoffroy|Théodore|Léon|Armistice|Christian|Brice|Sidoine|Albert|Marguerite|Élisabeth|Aude|Tanguy|Edmond|Prés. de Marie|Cécile|Clément|Flora|Catherine|Delphine|Séverin|Jacques|Saturnin|André",
+  "Florence|Viviane|François-Xavier|Barbara|Gérald|Nicolas|Ambroise|Imm. Conception|Pierre Fourier|Romaric|Daniel|Chantal|Lucie|Odile|Ninon|Alice|Gaël|Gatien|Urbain|Théophile|Pierre Canisius|Fr.-Xavière|Armand|Adèle|Noël|Étienne|Jean|Innocents|David|Roger|Sylvestre"
+];
+function feteDuJour(dt) { var m = FETES[dt.getMonth()].split("|"); return m[dt.getDate() - 1] || ""; }
 function fr(n, dec) { return n.toFixed(dec).replace(".", ","); }
 function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
 
@@ -283,7 +300,7 @@ function renderDays(now) {
       timesPM.push(hhmm(listPM[j].date));
     }
     for (var b = 0; b < listBM.length; b++) timesBM.push(hhmm(listBM[b].date));
-    html += '<div class="day" style="width:' + colW + 'px"><div class="dName">' + name + '</div><div class="dCoefs cond">' + coefs +
+    html += '<div class="day" style="width:' + colW + 'px"><div class="dName">' + name + '<span class="dFete">' + feteDuJour(date) + '</span></div><div class="dCoefs cond">' + coefs +
       '</div><div class="dPm">PM ' + timesPM.join(" et ") +
       '</div><div class="dBm">BM ' + timesBM.join(" et ") + "</div></div>";
   }
