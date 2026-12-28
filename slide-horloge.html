@@ -114,6 +114,40 @@ var M = { dur: 300, endAt: 0, rem: 0, run: false };
 var C = { startAt: 0, acc: 0, run: false };
 var flashing = false, PRESETS = [60, 180, 300, 600, 900, 1800];
 
+/* ---- son (au cas où le cadre a un haut-parleur) ----
+   Web Audio pour le bip + API Fully Kiosk pour pousser le volume à fond.
+   Le contexte audio doit être "débloqué" par un toucher : on le fait au 1er clic. */
+var AC = null, alarmTimer = null;
+function ensureAudio() {
+  try {
+    if (!AC) { var AX = window.AudioContext || window.webkitAudioContext; if (AX) AC = new AX(); }
+    if (AC && AC.state === "suspended" && AC.resume) AC.resume();
+  } catch (e) {}
+}
+function setMaxVolume() {
+  /* Fully Kiosk : monte les flux Musique (3) et Alarme (4) à 100 % */
+  try { if (window.fully && fully.setAudioVolume) { fully.setAudioVolume(100, 3); fully.setAudioVolume(100, 4); } } catch (e) {}
+}
+function beepOnce() {
+  if (!AC) return;
+  try {
+    var o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+    o.type = "square"; o.frequency.value = 880;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.9, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+    o.connect(g); g.connect(AC.destination);
+    o.start(t); o.stop(t + 0.33);
+  } catch (e) {}
+}
+function startAlarm() {
+  ensureAudio(); setMaxVolume(); beepOnce();
+  var n = 0;
+  if (alarmTimer) clearInterval(alarmTimer);
+  alarmTimer = setInterval(function () { n++; if (n > 100) { stopAlarm(); return; } beepOnce(); }, 550);
+}
+function stopAlarm() { if (alarmTimer) { clearInterval(alarmTimer); alarmTimer = null; } }
+
 function save() { try { localStorage.setItem(KEY, JSON.stringify({ M: M, C: C })); } catch (e) {} }
 function restore() {
   try {
@@ -206,13 +240,15 @@ function cReset() { C.run = false; C.acc = 0; C.startAt = 0; save(); renderStati
 function showFlash() {
   flashing = true;
   el("flash").className = "on";
+  startAlarm();
   /* si on n'est pas sur cette slide, on l'affiche pour que le flash soit vu */
   try { if (!window.CADRE_VISIBLE || !window.CADRE_VISIBLE()) { if (window.parent && window.parent.goSlideName) window.parent.goSlideName("horloge"); } } catch (e) {}
 }
-function hideFlash() { flashing = false; el("flash").className = ""; }
+function hideFlash() { flashing = false; el("flash").className = ""; stopAlarm(); }
 
 /* ---- entrées ---- */
 el("stage").addEventListener("click", function (ev) {
+  ensureAudio();   /* débloque le son au 1er toucher (obligatoire sur WebView) */
   var t = ev.target, act = null;
   while (t && t !== this) { if (t.getAttribute && t.getAttribute("data-act")) { act = t.getAttribute("data-act"); break; } t = t.parentNode; }
   if (!act) return;
