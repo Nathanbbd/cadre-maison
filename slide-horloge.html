@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minuteur & chrono</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0c2430; --panel:#0f2a36; --ink:#eef3f1; --muted:#9fb8be; --faint:#7f9ba3; --faint2:#5f7f89;
+    --line:#23495a; --accent:#7cc4d6; --accentbg:rgba(124,196,214,0.16);
+    --chr:#8fd3a0; --chrbg:rgba(143,211,160,0.16); --btn:rgba(159,184,190,0.12); --rb:#3a6577;
+  }
+  :root[data-theme="light"] {
+    --bg:#f2f6fb; --panel:#ffffff; --ink:#14254a; --muted:#55657f; --faint:#6b7a92; --faint2:#8b97aa;
+    --line:#dde4ee; --accent:#2c5aa0; --accentbg:rgba(44,90,160,0.12);
+    --chr:#2f8f6e; --chrbg:rgba(47,143,110,0.12); --btn:rgba(85,101,127,0.08); --rb:#c4cfdd;
+  }
+  html, body { margin:0; height:100%; background:var(--bg); overflow:hidden; }
+  body { font-family:"Barlow","Roboto","Helvetica Neue",Arial,sans-serif; color:var(--ink); }
+  #stage { position:absolute; left:0; top:0; width:1280px; height:800px; background:var(--bg);
+           -webkit-transform-origin:0 0; transform-origin:0 0; -webkit-box-sizing:border-box; box-sizing:border-box; padding:28px 44px; }
+
+  #head { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; height:46px; }
+  #head svg { width:40px; height:40px; margin-right:16px; }
+  #head .ic { stroke:var(--ink); stroke-width:2; fill:none; stroke-linecap:round; stroke-linejoin:round; }
+  #title { font-size:40px; font-weight:700; line-height:1; }
+
+  #body { display:-webkit-flex; display:flex; -webkit-flex-direction:row; flex-direction:row; height:690px; margin-top:12px; }
+  .col { -webkit-flex:1; flex:1; display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column;
+         -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; padding:0 26px; }
+  .col.c2 { border-left:2px solid var(--line); }
+  .colT { font-size:27px; font-weight:700; color:var(--muted); letter-spacing:1px; text-transform:uppercase; margin-bottom:10px; }
+
+  .big { font-weight:700; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:1px; }
+  #mTime { font-size:150px; }
+  #cTime { font-size:132px; color:var(--chr); }
+  #mTime.done { color:var(--bad, #e86a5a); }
+  .sub { font-size:19px; color:var(--faint); height:24px; margin-top:6px; }
+
+  .row { display:-webkit-flex; display:flex; -webkit-justify-content:center; justify-content:center; -webkit-flex-wrap:wrap; flex-wrap:wrap; }
+  .chips { margin-top:22px; }
+  .chip { font-size:22px; font-weight:600; color:var(--muted); background:var(--btn); border:none; border-radius:16px;
+          padding:12px 20px; margin:5px; cursor:pointer; }
+  .chip.sel { background:var(--accentbg); color:var(--accent); }
+  .adj { margin-top:14px; }
+  .ab { width:70px; height:62px; font-size:24px; font-weight:700; color:var(--muted); background:var(--btn); border:none;
+        border-radius:16px; margin:5px; cursor:pointer; }
+  .actions { margin-top:24px; }
+  .big-btn { font-size:27px; font-weight:700; border:none; border-radius:20px; padding:18px 34px; margin:6px; cursor:pointer; }
+  .go { background:var(--accent); color:#fff; }
+  .go.chr { background:var(--chr); }
+  .ghost { background:var(--btn); color:var(--muted); }
+
+  /* flash plein écran (pas de son → très visible) */
+  #flash { position:fixed; left:0; top:0; right:0; bottom:0; z-index:999; display:none; cursor:pointer;
+           -webkit-flex-direction:column; flex-direction:column; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
+  #flash.on { display:-webkit-flex; display:flex; -webkit-animation:fbg .5s steps(1) infinite; animation:fbg .5s steps(1) infinite; }
+  @-webkit-keyframes fbg { 0%{background:#e4332a;} 50%{background:#ffce33;} }
+  @keyframes fbg { 0%{background:#e4332a;} 50%{background:#ffce33;} }
+  #flashBig { font-size:130px; font-weight:800; -webkit-animation:ftx .5s steps(1) infinite; animation:ftx .5s steps(1) infinite; }
+  @-webkit-keyframes ftx { 0%{color:#fff;} 50%{color:#1a1a1a;} }
+  @keyframes ftx { 0%{color:#fff;} 50%{color:#1a1a1a;} }
+  #flashSub2 { font-size:44px; font-weight:700; color:#fff; margin-top:16px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="head">
+    <svg viewBox="0 0 24 24"><circle class="ic" cx="12" cy="13" r="8"/><path class="ic" d="M12 13V8.5M12 13l3 2M9 2h6"/></svg>
+    <div id="title">Minuteur &amp; chronomètre</div>
+  </div>
+  <div id="body">
+    <div class="col c1">
+      <div class="colT">Minuteur</div>
+      <div id="mTime" class="big">05:00</div>
+      <div id="mSub" class="sub"></div>
+      <div id="mSetup">
+        <div class="row chips" id="mChips"></div>
+        <div class="row adj">
+          <button class="ab" data-act="m-60">−1<small> m</small></button>
+          <button class="ab" data-act="m-10">−10<small>s</small></button>
+          <button class="ab" data-act="m+10">+10<small>s</small></button>
+          <button class="ab" data-act="m+60">+1<small> m</small></button>
+        </div>
+      </div>
+      <div class="row actions">
+        <button id="mGo" class="big-btn go" data-act="m-go">Démarrer</button>
+        <button class="big-btn ghost" data-act="m-reset">Réinitialiser</button>
+      </div>
+    </div>
+    <div class="col c2">
+      <div class="colT">Chronomètre</div>
+      <div id="cTime" class="big">00:00.0</div>
+      <div class="sub">&nbsp;</div>
+      <div class="row actions">
+        <button id="cGo" class="big-btn go chr" data-act="c-go">Démarrer</button>
+        <button class="big-btn ghost" data-act="c-reset">Réinitialiser</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="flash">
+  <div id="flashBig">Minuteur terminé</div>
+  <div id="flashSub2">touchez pour arrêter</div>
+</div>
+
+<script src="common.js"></script>
+<script>
+var KEY = "cadre_horloge";
+/* M : minuteur — dur (consigne s), endAt (ms), rem (s en pause), run ; C : chrono — startAt (ms), acc (ms), run */
+var M = { dur: 300, endAt: 0, rem: 0, run: false };
+var C = { startAt: 0, acc: 0, run: false };
+var flashing = false, PRESETS = [60, 180, 300, 600, 900, 1800];
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ M: M, C: C })); } catch (e) {} }
+function restore() {
+  try {
+    var o = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (o && o.M) M = o.M;
+    if (o && o.C) C = o.C;
+  } catch (e) {}
+}
+
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+function fmtClock(sec) {
+  sec = Math.max(0, Math.round(sec));
+  var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h > 0 ? h + ":" + pad(m) + ":" + pad(s) : pad(m) + ":" + pad(s);
+}
+function fmtChrono(ms) {
+  var t = Math.floor(ms / 100);                 /* dixièmes */
+  var d = t % 10, sec = Math.floor(t / 10);
+  var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return (h > 0 ? h + ":" + pad(m) : pad(m)) + ":" + pad(s) + "." + d;
+}
+
+function mShown() {   /* secondes à afficher pour le minuteur */
+  if (M.run) return Math.max(0, (M.endAt - Date.now()) / 1000);
+  return (M.rem > 0) ? M.rem : M.dur;
+}
+function cShown() { return C.run ? (C.acc + (Date.now() - C.startAt)) : C.acc; }
+
+function renderChips() {
+  var h = "", cur = (!M.run && M.rem === 0) ? M.dur : -1;
+  for (var i = 0; i < PRESETS.length; i++) {
+    var p = PRESETS[i], lbl = p % 60 === 0 ? (p / 60 + " min") : (p + " s");
+    h += '<button class="chip' + (p === cur ? " sel" : "") + '" data-act="p' + p + '">' + lbl + '</button>';
+  }
+  el("mChips").innerHTML = h;
+}
+
+function renderStatic() {   /* boutons + visibilité des réglages selon l'état */
+  var running = M.run, paused = (!M.run && M.rem > 0);
+  el("mSetup").style.display = (running || paused) ? "none" : "block";
+  el("mGo").innerHTML = running ? "Pause" : (paused ? "Reprendre" : "Démarrer");
+  el("mSub").innerHTML = paused ? "en pause" : (running ? "en cours" : "");
+  el("cGo").innerHTML = C.run ? "Pause" : "Démarrer";
+  renderChips();
+}
+
+function tickDisplay() {
+  var mt = el("mTime");
+  mt.innerHTML = fmtClock(mShown());
+  if (M.run && mShown() <= 0) mt.className = "big done"; else mt.className = "big";
+  el("cTime").innerHTML = fmtChrono(cShown());
+}
+
+/* ---- minuteur ---- */
+function mStart() {
+  var secs = (M.rem > 0) ? M.rem : M.dur;
+  if (secs <= 0) return;
+  M.endAt = Date.now() + secs * 1000; M.run = true; M.rem = 0;
+  save(); renderStatic(); tickDisplay();
+}
+function mPause() {
+  if (!M.run) return;
+  M.rem = Math.max(0, Math.round((M.endAt - Date.now()) / 1000)); M.run = false;
+  save(); renderStatic(); tickDisplay();
+}
+function mReset() {
+  M.run = false; M.rem = 0;
+  hideFlash();
+  save(); renderStatic(); tickDisplay();
+}
+function mSetDur(sec) {
+  if (M.run) return;
+  M.dur = Math.max(0, Math.min(5999, sec)); M.rem = 0;
+  save(); renderStatic(); tickDisplay();
+}
+function mAdjust(delta) { if (!M.run) mSetDur((M.rem > 0 ? M.rem : M.dur) + delta); }
+
+function mDone() {
+  M.run = false; M.rem = 0; save();
+  renderStatic(); tickDisplay();
+  showFlash();
+}
+
+/* ---- chrono ---- */
+function cStart() { C.startAt = Date.now(); C.run = true; save(); renderStatic(); }
+function cPause() { if (C.run) { C.acc += Date.now() - C.startAt; C.run = false; save(); renderStatic(); } }
+function cReset() { C.run = false; C.acc = 0; C.startAt = 0; save(); renderStatic(); tickDisplay(); }
+
+/* ---- flash plein écran ---- */
+function showFlash() {
+  flashing = true;
+  el("flash").className = "on";
+  /* si on n'est pas sur cette slide, on l'affiche pour que le flash soit vu */
+  try { if (!window.CADRE_VISIBLE || !window.CADRE_VISIBLE()) { if (window.parent && window.parent.goSlideName) window.parent.goSlideName("horloge"); } } catch (e) {}
+}
+function hideFlash() { flashing = false; el("flash").className = ""; }
+
+/* ---- entrées ---- */
+el("stage").addEventListener("click", function (ev) {
+  var t = ev.target, act = null;
+  while (t && t !== this) { if (t.getAttribute && t.getAttribute("data-act")) { act = t.getAttribute("data-act"); break; } t = t.parentNode; }
+  if (!act) return;
+  if (act === "m-go") { M.run ? mPause() : mStart(); }
+  else if (act === "m-reset") { mReset(); }
+  else if (act === "m-60") { mAdjust(-60); }
+  else if (act === "m-10") { mAdjust(-10); }
+  else if (act === "m+10") { mAdjust(10); }
+  else if (act === "m+60") { mAdjust(60); }
+  else if (act.charAt(0) === "p") { mSetDur(parseInt(act.slice(1), 10)); }
+  else if (act === "c-go") { C.run ? cPause() : cStart(); }
+  else if (act === "c-reset") { cReset(); }
+});
+document.getElementById("flash").addEventListener("click", function () { mReset(); });
+
+/* ---- boucle 100 ms : affichage + détection de fin ---- */
+setInterval(function () {
+  if (M.run && Date.now() >= M.endAt) { mDone(); return; }
+  tickDisplay();
+}, 100);
+
+restore();
+renderStatic();
+tickDisplay();
+/* au chargement : si un minuteur était arrivé à échéance pendant une absence, on flashe */
+if (M.run && Date.now() >= M.endAt) mDone();
+
+cadreSlide("horloge", { render: function () { renderStatic(); tickDisplay(); } });
+</script>
+</body>
+</html>
