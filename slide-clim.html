@@ -350,6 +350,25 @@ if (_allOff) _allOff.addEventListener("click", function(){ allOff(); });
 
 /* rafraichit l'etat regulierement quand la slide est visible (~6 s) */
 cadreSlide("clim", { render: render, load: load, refreshMin: 0.1 });
+
+/* Garde-fou : apres 2 min sans interaction sur l'onglet Clim, on revient a l'Accueil.
+   Ca evite que le cadre reste bloque sur Clim (qui interroge le relais en continu et
+   garde les clims hors ligne cote cloud). */
+(function () {
+  var IDLE_MS = 120000, idleTimer = null;
+  function goHome() { try { if (window.parent && window.parent.goSlideName) window.parent.goSlideName("accueil"); } catch (e) {} }
+  function resetIdle() {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () { if (!window.CADRE_VISIBLE || window.CADRE_VISIBLE()) goHome(); }, IDLE_MS);
+  }
+  document.addEventListener("click", resetIdle, true);
+  document.addEventListener("touchstart", resetIdle, true);
+  window.addEventListener("message", function (e) {
+    if (!e.data || e.data.type !== "actif") return;
+    if (e.data.value === "clim") resetIdle();
+    else if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+  });
+})();
 </script>
 </body>
 </html>
