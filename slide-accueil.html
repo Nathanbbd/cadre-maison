@@ -80,8 +80,8 @@
 
   #thermos { margin-bottom: 26px; }
   #thBody { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-top: 16px; }
-  #thRow { display: -webkit-flex; display: flex; }
-  .th { margin-right: 46px; }   /* thermos resserrés vers la gauche */
+  #thRow { display: -webkit-flex; display: flex; -webkit-flex: 1; flex: 1; }   /* répartis sur toute la largeur */
+  .th { -webkit-flex: 1; flex: 1; padding-right: 18px; }
   #climSquare { -webkit-flex: none; flex: none; margin-left: auto; cursor: pointer; width: 150px; height: 124px;
                 background: rgba(124,196,214,0.12); border: 1px solid var(--line); border-radius: 18px;
                 display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
@@ -89,10 +89,12 @@
   :root[data-theme="light"] #climSquare { background: rgba(44,90,160,0.08); }
   #climSquare svg { width: 50px; height: 50px; }
   #climSquare .csLbl { margin-top: 12px; font-size: 20px; font-weight: 600; color: var(--ink); }
-  .thName { font-size: 21px; color: var(--muted); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .thName { font-size: 20px; color: var(--muted); display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
   .thDot { width: 12px; height: 12px; border-radius: 6px; margin-right: 9px; -webkit-flex: none; flex: none; }
-  .thVal { font-size: 54px; font-weight: 700; line-height: 1; margin-top: 6px; }
-  .thVal span { font-size: 24px; color: var(--muted); }
+  .thVal { font-size: 52px; font-weight: 700; line-height: 1; margin-top: 8px; }
+  .thVal span { font-size: 23px; color: var(--muted); }
+  .thHum { font-size: 18px; color: var(--faint2); margin-top: 7px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .thHum svg { width: 15px; height: 15px; margin-right: 5px; -webkit-flex: none; flex: none; }
 
   #tides { -webkit-flex: 1; flex: 1; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
   #tideTrend { font-size: 23px; margin-top: 12px; }
@@ -206,7 +208,8 @@ function condText(code) {
 var WX = null, TH = null, TIDES = null, WATER = null, lastLoad = null;
 var GRAVETTE_LAT = 47.134, GRAVETTE_LON = -2.206;   /* Port de la Gravette (temp. de l'eau) */
 
-function mockThermos() { return [{ name: "Pièce de vie", t: 20 }, { name: "Dortoir", t: 18 }, { name: "Cellier", t: 14 }]; }
+function mockThermos() { return [{ name: "Pièce de vie", t: 20, h: 47 }, { name: "Dortoir", t: 18, h: 53 }, { name: "Cellier", t: 14, h: 61 }]; }
+var DROPLET = '<svg viewBox="0 0 24 24" fill="none" stroke="var(--faint2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3.6 4.2 6 7.1 6 10a6 6 0 0 1-12 0c0-2.9 2.4-5.8 6-10z"/></svg>';
 
 /* ---------- rendu météo ---------- */
 function dirFr(deg) { if (deg == null) return ""; var d = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]; return d[Math.round(((deg % 360) / 45)) % 8]; }
@@ -241,8 +244,9 @@ function renderThermos() {
   var list = TH || mockThermos(), dots = ["--t1", "--t2", "--t3"], h = "";
   for (var i = 0; i < list.length; i++) {
     var col = "var(" + (dots[i] || "--t1") + ")";
+    var hum = (list[i].h == null) ? "" : '<div class="thHum">' + DROPLET + frn(list[i].h, 0) + ' %</div>';
     h += '<div class="th"><div class="thName"><span class="thDot" style="background:' + col + '"></span>' + list[i].name + '</div>' +
-         '<div class="thVal">' + (list[i].t == null ? "–" : Math.round(list[i].t)) + '<span>°</span></div></div>';
+         '<div class="thVal">' + (list[i].t == null ? "–" : Math.round(list[i].t)) + '<span>°</span></div>' + hum + '</div>';
   }
   el("thRow").innerHTML = h;
 }
