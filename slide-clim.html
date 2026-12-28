@@ -98,8 +98,16 @@
   .m.vent { -webkit-flex:none; flex:none; width:100%; height:64px; margin-top:14px; margin-right:0; font-size:22px; }
   .m.on.vent { background:var(--accentbg); border-color:var(--accent); color:var(--accent); }
   .m.on.vent .ic { stroke:var(--accent); }
-  .ventPick { display:-webkit-flex; display:flex; margin-top:14px; }
-  .ventPick .vp { height:64px; font-size:22px; }
+  .modes2 { display:-webkit-flex; display:flex; margin-top:14px; }
+  .m2 { -webkit-flex:1; flex:1; height:64px; margin-right:14px; font-size:21px; font-weight:600; font-family:inherit;
+        -webkit-appearance:none; appearance:none; cursor:pointer; color:var(--ink);
+        background:transparent; border:1px solid var(--line); border-radius:16px;
+        display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
+  .m2:last-child { margin-right:0; }
+  .m2 svg { width:26px; height:26px; margin-right:9px; }
+  .m2 .ic { stroke:var(--muted); }
+  .m2.on { background:var(--accentbg); border-color:var(--accent); color:var(--accent); }
+  .m2.on .ic { stroke:var(--accent); }
   /* etat ventilation (pas de consigne) */
   .ventState { text-align:center; }
   .ventState svg { width:60px; height:60px; }
@@ -128,6 +136,7 @@ var POWER='<svg viewBox="0 0 24 24"><path class="ic" d="M12 3v8"/><path class="i
 var BULB='<svg viewBox="0 0 24 24"><path class="ic" d="M12 2.5a6.5 6.5 0 0 0-4 11.6V16h8v-1.9a6.5 6.5 0 0 0-4-11.6z"/><path class="ic" d="M9.5 19h5M10.5 21.5h3"/></svg>';
 var LIGHT_DP = "13";   /* DP de la lumiere/afficheur de la clim (booleen) */
 var WIND='<svg viewBox="0 0 24 24"><path class="ic" d="M3 8h9.5a2.5 2.5 0 1 0-2.5-2.5"/><path class="ic" d="M3 16h12.5a2.5 2.5 0 1 1-2.5 2.5"/><path class="ic" d="M3 12h6.5a2 2 0 1 0-2-2"/></svg>';
+var DROP='<svg viewBox="0 0 24 24"><path class="ic" d="M12 3.4c3.4 4.1 5.4 6.9 5.4 9.6a5.4 5.4 0 0 1-10.8 0c0-2.7 2-5.5 5.4-9.6z"/></svg>';
 
 /* temperature detectee affichee en vrai (pas d'arrondi a l'entier) : 19,5° */
 function fmtDetect(x){
@@ -142,9 +151,11 @@ var pendingSet = {};  /* consigne en cours de reglage, pas encore envoyee */
 var setTimer = {};    /* minuteur de temporisation par clim */
 var SET_DELAY = 1000; /* on attend 1 s apres le dernier appui avant d'envoyer */
 var LOCK = {};        /* protege l'etat optimiste du rafraichissement pendant qques secondes */
-var VENT_UNTIL = {};  /* fin de la ventilation minutee (ms) par clim */
-var VENT_PREV = {};   /* {mode,set} a restaurer apres la ventilation */
-var ventPick = {};    /* true si on affiche le choix 30 min / 1 h pour cette clim */
+var TIMED_UNTIL = {}; /* fin du mode minute (ms) par clim */
+var TIMED_MODE = {};  /* "wind" (ventilation) ou "wet" (humide) en cours */
+var TIMED_PREV = {};  /* {mode,set} a restaurer apres */
+var pick = {};        /* "wind" ou "wet" : quel choix 30 min / 1 h est ouvert */
+var TMODES = { wind: { fan: "low", lbl: "Ventilation", icon: WIND }, wet: { fan: "auto", lbl: "Humide", icon: DROP } };
 
 function esc(x){ return (""+x).replace(/[<>&]/g, function(m){ return {"<":"&lt;",">":"&gt;","&":"&amp;"}[m]; }); }
 
@@ -168,10 +179,10 @@ function card(name){
     mid = '<div class="offState"><div class="offLbl" style="font-size:30px">Hors ligne</div></div>';
   } else if (!on) {
     mid = '<div class="offState" data-act="power">'+POWER+'<div class="offLbl">Éteint</div><div class="offSub">touchez pour allumer</div></div>';
-  } else if (mode === "wind") {
-    var vsub = "température non réglable", vu0 = VENT_UNTIL[name];
+  } else if (mode === "wind" || mode === "wet") {
+    var tmd = TMODES[mode], vsub = "température non réglable", vu0 = TIMED_UNTIL[name];
     if (vu0 && vu0 > now) vsub = "encore " + Math.ceil((vu0 - now) / 60000) + " min";
-    mid = '<div class="ventState">'+WIND+'<div class="ventLbl">Ventilation</div><div class="ventSub">'+vsub+'</div></div>';
+    mid = '<div class="ventState">'+tmd.icon+'<div class="ventLbl">'+tmd.lbl+'</div><div class="ventSub">'+vsub+'</div></div>';
   } else {
     var set = (pendingSet[name] !== undefined) ? pendingSet[name] : (s.set !== undefined ? s.set : "--");
     mid = '<div class="setBox"><button class="rb" data-act="minus">\u2212</button><div class="temp"><span class="v">'+esc(set)+'</span><span class="d">°</span><div class="u">consigne</div></div><button class="rb" data-act="plus">+</button></div>';
@@ -181,16 +192,20 @@ function card(name){
   h += '<button class="m hot'+(mode==="hot"?" on":"")+'" data-act="hot">'+SUN+'Chaud</button>';
   h += '<button class="m cold'+(mode==="cold"?" on":"")+'" data-act="cold">'+SNOW+'Froid</button>';
   h += '</div>';
-  var vu = VENT_UNTIL[name];
+  h += '<div class="modes2">';
+  var vu = TIMED_UNTIL[name];
   if (vu && vu > now) {
+    var am = TMODES[TIMED_MODE[name] || "wind"];
     var rem = Math.round((vu - now) / 1000), mm = Math.floor(rem / 60), ss = rem % 60;
-    h += '<button class="m vent on" data-act="ventcancel">'+WIND+'Ventilation · '+mm+':'+(ss<10?"0":"")+ss+'</button>';
-  } else if (ventPick[name]) {
-    h += '<div class="ventPick"><button class="m vp" data-act="vent30">30 min</button><button class="m vp" data-act="vent60">1 h</button></div>';
+    h += '<button class="m2 on" data-act="timedcancel">'+am.icon+am.lbl+' · '+mm+':'+(ss<10?"0":"")+ss+'</button>';
+  } else if (pick[name]) {
+    var pm = pick[name];
+    h += '<button class="m2" data-act="t30:'+pm+'">30 min</button><button class="m2" data-act="t60:'+pm+'">1 h</button>';
   } else {
-    h += '<button class="m vent'+(mode==="wind"?" on":"")+'" data-act="vent">'+WIND+'Ventilation</button>';
+    h += '<button class="m2'+(mode==="wind"?" on":"")+'" data-act="pick:wind">'+WIND+'Ventilation</button>';
+    h += '<button class="m2'+(mode==="wet"?" on":"")+'" data-act="pick:wet">'+DROP+'Humide</button>';
   }
-  h += '</div></div>';
+  h += '</div></div></div>';
   return h;
 }
 
@@ -326,7 +341,7 @@ el("stage").addEventListener("click", function(ev){
   var name = climEl.getAttribute("data-clim"), act = btn.getAttribute("data-act");
   var s = STATE[name] || {};
   if (s.online === false) return;
-  if (act !== "vent" && act !== "vent30" && act !== "vent60" && act !== "ventcancel") ventPick[name] = false;
+  if (act.indexOf("pick") !== 0 && act.indexOf("t30") !== 0 && act.indexOf("t60") !== 0 && act !== "timedcancel") pick[name] = null;
   if (act === "power") { var nv = !s.on; s.on = nv; STATE[name] = s; LOCK[name] = (new Date()).getTime()+4000; render(); sendPower(name, nv); }
   else if (act === "light") {
     var nl = !(s.raw && s.raw[LIGHT_DP] === true);
@@ -345,12 +360,14 @@ el("stage").addEventListener("click", function(ev){
   else if (act === "hot" || act === "cold") {
     setModeAll(act);   /* mode maison : toutes les clims */
   }
-  else if (act === "vent") {
-    ventPick[name] = !ventPick[name]; render();   /* ouvre/ferme le choix 30 min / 1 h */
+  else if (act.indexOf("pick:") === 0) {
+    var m2 = act.slice(5);
+    pick[name] = (pick[name] === m2) ? null : m2;   /* ouvre/ferme le choix 30 min / 1 h */
+    render();
   }
-  else if (act === "vent30") { startVent(name, 30); }
-  else if (act === "vent60") { startVent(name, 60); }
-  else if (act === "ventcancel") { stopVent(name); }
+  else if (act.indexOf("t30:") === 0) { startTimed(name, act.slice(4), 30); }
+  else if (act.indexOf("t60:") === 0) { startTimed(name, act.slice(4), 60); }
+  else if (act === "timedcancel") { stopTimed(name); }
 });
 
 /* bouton "Tout eteindre" : coupe toutes les clims allumees */
@@ -368,31 +385,33 @@ if (_allOff) _allOff.addEventListener("click", function(){ allOff(); });
 
 /* --- Ventilation minutee (30 min / 1 h) : passe en ventilation (dp4=wind + dp5=low),
    puis restaure le mode (chaud/froid) et la consigne qui etaient la avant. --- */
-function sendVent(name){
-  if (BUSY[name]) { setTimeout(function(){ sendVent(name); }, 300); return; }
+function sendTimed(name, m){   /* m = "wind" (ventilation, dp5=low) ou "wet" (humide, dp5=auto) */
+  if (BUSY[name]) { setTimeout(function(){ sendTimed(name, m); }, 300); return; }
   BUSY[name] = true;
-  jsonReq("POST", RELAY + "/api/set", { clim: name, dps: { "4": "wind", "5": "low" } }, function(res){
+  var fan = TMODES[m].fan;
+  jsonReq("POST", RELAY + "/api/set", { clim: name, dps: { "4": m, "5": fan } }, function(res){
     BUSY[name] = false;
-    if (res) { if (res.raw) { res.raw["4"] = "wind"; res.raw["5"] = "low"; } res.mode = "wind"; STATE[name] = res; OFFLINE = false; }
+    if (res) { if (res.raw) { res.raw["4"] = m; res.raw["5"] = fan; } res.mode = m; STATE[name] = res; OFFLINE = false; }
     render();
   });
 }
-function startVent(name, minutes){
+function startTimed(name, m, minutes){
   var s = STATE[name] || {};
-  if (s.online === false) return;
-  if (s.mode !== "wind") { VENT_PREV[name] = { mode: s.mode || "hot", set: (s.set !== undefined ? s.set : 20) }; }
-  else if (!VENT_PREV[name]) { VENT_PREV[name] = { mode: "hot", set: (s.set !== undefined ? s.set : 20) }; }
-  VENT_UNTIL[name] = (new Date()).getTime() + minutes * 60000;
-  ventPick[name] = false;
-  s.mode = "wind"; STATE[name] = s; LOCK[name] = (new Date()).getTime() + 4000;
+  if (s.online === false || !TMODES[m]) return;
+  if (s.mode !== "wind" && s.mode !== "wet") { TIMED_PREV[name] = { mode: s.mode || "hot", set: (s.set !== undefined ? s.set : 20) }; }
+  else if (!TIMED_PREV[name]) { TIMED_PREV[name] = { mode: "hot", set: (s.set !== undefined ? s.set : 20) }; }
+  TIMED_UNTIL[name] = (new Date()).getTime() + minutes * 60000;
+  TIMED_MODE[name] = m;
+  pick[name] = null;
+  s.mode = m; STATE[name] = s; LOCK[name] = (new Date()).getTime() + 4000;
   render();
-  sendVent(name);
+  sendTimed(name, m);
 }
-function stopVent(name){
-  ventPick[name] = false;
-  var t = (new Date()).getTime(), active = VENT_UNTIL[name] && VENT_UNTIL[name] > t;
-  VENT_UNTIL[name] = 0;
-  var p = VENT_PREV[name]; VENT_PREV[name] = undefined;
+function stopTimed(name){
+  pick[name] = null;
+  var t = (new Date()).getTime(), active = TIMED_UNTIL[name] && TIMED_UNTIL[name] > t;
+  TIMED_UNTIL[name] = 0; TIMED_MODE[name] = null;
+  var p = TIMED_PREV[name]; TIMED_PREV[name] = undefined;
   if (active && p) {
     var s = STATE[name] || {};
     s.mode = p.mode; if (p.set !== undefined) s.set = p.set;
@@ -406,8 +425,8 @@ function stopVent(name){
 setInterval(function () {
   var t = (new Date()).getTime(), need = false;
   for (var i = 0; i < ORDER.length; i++) {
-    var nm = ORDER[i], vu = VENT_UNTIL[nm];
-    if (vu) { if (vu <= t) { stopVent(nm); } else { need = true; } }
+    var nm = ORDER[i], vu = TIMED_UNTIL[nm];
+    if (vu) { if (vu <= t) { stopTimed(nm); } else { need = true; } }
   }
   if (need) render();
 }, 1000);
