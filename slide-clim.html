@@ -226,7 +226,7 @@ function card(name){
   var on = !!s.on, mode = s.mode || "hot";
   var now = (new Date()).getTime();
   var cls = "c" + (dead ? " dead" : (on ? " on" : " off"));
-  var h = '<div class="'+cls+'" data-clim="'+name+'">';
+  var h = '<div class="'+cls+'" data-clim="'+name+'"'+((!on && !dead) ? ' data-act="power"' : '')+'>';
   var light = !!(s.raw && s.raw[LIGHT_DP] === true);
   var pw = "";
   if (on) {   /* allumee : ampoule (lumiere de la clim) + logo power vert ; eteinte : rien */
@@ -251,16 +251,19 @@ function card(name){
     mid = '<div class="setBox"><button class="rb" data-act="minus">\u2212</button><div class="temp"><span class="v">'+esc(set)+'</span><span class="d">°</span><div class="u">consigne</div>'+acHtml+'</div><button class="rb" data-act="plus">+</button></div>';
   }
   h += '<div class="mid">'+det+'<div class="midInner">'+mid+'</div></div>';
-  h += '<div class="modesWrap">';
-  if (pick[name]) {   /* choix On / 30 min / 1 h pour un mode minute (ventilation / humide) */
-    var pm = pick[name], pc = MODES[pm];
-    h += '<div class="modes2"><button class="m2 '+pm+' on" data-act="pickclose">'+pc.icon+pc.lbl+'</button></div>';
-    h += '<div class="modes2"><button class="m2" data-act="ton:'+pm+'">On</button><button class="m2" data-act="t30:'+pm+'">30 min</button><button class="m2" data-act="t60:'+pm+'">1 h</button></div>';
-  } else {   /* 4 modes colores : Chaud | Froid puis Ventilation | Humide */
-    h += '<div class="modes2">' + modeBtn(name, "hot", mode, now) + modeBtn(name, "cold", mode, now) + '</div>';
-    h += '<div class="modes2">' + modeBtn(name, "wind", mode, now) + modeBtn(name, "wet", mode, now) + '</div>';
+  if (on) {   /* les modes ne s'affichent que quand la clim est allumee */
+    h += '<div class="modesWrap">';
+    if (pick[name]) {   /* choix On / 30 min / 1 h pour un mode minute (ventilation / humide) */
+      var pm = pick[name], pc = MODES[pm];
+      h += '<div class="modes2"><button class="m2 '+pm+' on" data-act="pickclose">'+pc.icon+pc.lbl+'</button></div>';
+      h += '<div class="modes2"><button class="m2" data-act="ton:'+pm+'">On</button><button class="m2" data-act="t30:'+pm+'">30 min</button><button class="m2" data-act="t60:'+pm+'">1 h</button></div>';
+    } else {   /* 4 modes colores : Chaud | Froid puis Ventilation | Humide */
+      h += '<div class="modes2">' + modeBtn(name, "hot", mode, now) + modeBtn(name, "cold", mode, now) + '</div>';
+      h += '<div class="modes2">' + modeBtn(name, "wind", mode, now) + modeBtn(name, "wet", mode, now) + '</div>';
+    }
+    h += '</div>';
   }
-  h += '</div></div>';
+  h += '</div>';
   return h;
 }
 
