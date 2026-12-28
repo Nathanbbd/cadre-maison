@@ -9,13 +9,13 @@
     --bg:#0c2430; --panel:#0f2a36; --ink:#eef3f1; --muted:#9fb8be; --faint:#7f9ba3;
     --faint2:#5f7f89; --line:#23495a; --accent:#7cc4d6;
     --hot:#f2994a; --hotbg:rgba(242,153,74,0.18); --cold:#6fb7e8; --coldbg:rgba(111,183,232,0.18);
-    --on:#8fd3a0; --offbg:rgba(159,184,190,0.12); --offtrack:#38566a; --onbg:rgba(143,211,160,0.26); --accentbg:rgba(124,196,214,0.18);
+    --on:#8fd3a0; --offbg:rgba(159,184,190,0.12); --offtrack:#38566a; --onbg:rgba(143,211,160,0.26); --accentbg:rgba(124,196,214,0.18); --wet:#b79be0; --wetbg:rgba(183,155,224,0.20); --vent:#5ad0bb; --ventbg:rgba(90,208,187,0.18);
   }
   :root[data-theme="light"] {
     --bg:#f2f6fb; --panel:#ffffff; --ink:#14254a; --muted:#55657f; --faint:#6b7a92;
     --faint2:#8b97aa; --line:#dde4ee; --accent:#2c5aa0;
     --hot:#e2762a; --hotbg:rgba(226,118,42,0.14); --cold:#2f7fc0; --coldbg:rgba(47,127,192,0.14);
-    --on:#2f8f6e; --offbg:rgba(85,101,127,0.10); --offtrack:#c4cfdd; --onbg:rgba(60,200,138,0.20); --accentbg:rgba(44,90,160,0.12);
+    --on:#2f8f6e; --offbg:rgba(85,101,127,0.10); --offtrack:#c4cfdd; --onbg:rgba(60,200,138,0.20); --accentbg:rgba(44,90,160,0.12); --wet:#7d5fac; --wetbg:rgba(140,111,184,0.14); --vent:#0f9284; --ventbg:rgba(15,146,132,0.13);
   }
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { width:100%; height:100%; overflow:hidden; background:var(--bg);
@@ -106,12 +106,19 @@
   .m2:last-child { margin-right:0; }
   .m2 svg { width:26px; height:26px; margin-right:9px; }
   .m2 .ic { stroke:var(--muted); }
-  .m2.on { background:var(--accentbg); border-color:var(--accent); color:var(--accent); }
-  .m2.on .ic { stroke:var(--accent); }
+  .m2.hot.on  { background:var(--hotbg);    border-color:var(--hot);    color:var(--hot); }
+  .m2.hot.on .ic  { stroke:var(--hot); }
+  .m2.cold.on { background:var(--coldbg);   border-color:var(--cold);   color:var(--cold); }
+  .m2.cold.on .ic { stroke:var(--cold); }
+  .m2.wind.on { background:var(--ventbg); border-color:var(--vent); color:var(--vent); }
+  .m2.wind.on .ic { stroke:var(--vent); }
+  .m2.wet.on  { background:var(--wetbg);    border-color:var(--wet);    color:var(--wet); }
+  .m2.wet.on .ic  { stroke:var(--wet); }
   /* etat ventilation (pas de consigne) */
   .ventState { text-align:center; }
   .ventState svg { width:60px; height:60px; }
-  .ventState .ic { stroke:var(--accent); }
+  .ventState .ic { stroke:var(--vent); }
+  .ventState.wet .ic { stroke:var(--wet); }
   .ventLbl { font-size:36px; font-weight:700; color:var(--ink); margin-top:14px; }
   .ventSub { font-size:17px; color:var(--faint); margin-top:4px; }
 </style>
@@ -155,7 +162,23 @@ var TIMED_UNTIL = {}; /* fin du mode minute (ms) par clim */
 var TIMED_MODE = {};  /* "wind" (ventilation) ou "wet" (humide) en cours */
 var TIMED_PREV = {};  /* {mode,set} a restaurer apres */
 var pick = {};        /* "wind" ou "wet" : quel choix 30 min / 1 h est ouvert */
-var TMODES = { wind: { fan: "low", lbl: "Ventilation", icon: WIND }, wet: { fan: "auto", lbl: "Humide", icon: DROP } };
+var MODES = {
+  hot:  { lbl: "Chaud",       icon: SUN,  cls: "hot",  timed: false },
+  cold: { lbl: "Froid",       icon: SNOW, cls: "cold", timed: false },
+  wind: { lbl: "Ventilation", icon: WIND, cls: "wind", fan: "low",  timed: true },
+  wet:  { lbl: "Humide",      icon: DROP, cls: "wet",  fan: "auto", timed: true }
+};
+var pickTO = {};   /* minuteur d'auto-fermeture du choix On/30min/1h */
+/* un bouton de mode (carre colore) ; les modes minutes ouvrent le choix, les autres s'appliquent direct */
+function modeBtn(name, m, cur, now){
+  var c = MODES[m], on = (cur === m), lbl = c.lbl;
+  if (on && c.timed) {
+    var vu = TIMED_UNTIL[name];
+    if (vu && vu > now) { var rem = Math.round((vu - now) / 1000), mm = Math.floor(rem / 60), ss = rem % 60; lbl = mm + ':' + (ss < 10 ? "0" : "") + ss; }
+  }
+  var act = c.timed ? (on ? "timedcancel" : ("pick:" + m)) : m;
+  return '<button class="m2 ' + c.cls + (on ? " on" : "") + '" data-act="' + act + '">' + c.icon + lbl + '</button>';
+}
 
 function esc(x){ return (""+x).replace(/[<>&]/g, function(m){ return {"<":"&lt;",">":"&gt;","&":"&amp;"}[m]; }); }
 
@@ -180,32 +203,24 @@ function card(name){
   } else if (!on) {
     mid = '<div class="offState" data-act="power">'+POWER+'<div class="offLbl">Éteint</div><div class="offSub">touchez pour allumer</div></div>';
   } else if (mode === "wind" || mode === "wet") {
-    var tmd = TMODES[mode], vsub = "température non réglable", vu0 = TIMED_UNTIL[name];
+    var tmd = MODES[mode], vsub = "température non réglable", vu0 = TIMED_UNTIL[name];
     if (vu0 && vu0 > now) vsub = "encore " + Math.ceil((vu0 - now) / 60000) + " min";
-    mid = '<div class="ventState">'+tmd.icon+'<div class="ventLbl">'+tmd.lbl+'</div><div class="ventSub">'+vsub+'</div></div>';
+    mid = '<div class="ventState '+mode+'">'+tmd.icon+'<div class="ventLbl">'+tmd.lbl+'</div><div class="ventSub">'+vsub+'</div></div>';
   } else {
     var set = (pendingSet[name] !== undefined) ? pendingSet[name] : (s.set !== undefined ? s.set : "--");
     mid = '<div class="setBox"><button class="rb" data-act="minus">\u2212</button><div class="temp"><span class="v">'+esc(set)+'</span><span class="d">°</span><div class="u">consigne</div></div><button class="rb" data-act="plus">+</button></div>';
   }
   h += '<div class="mid">'+det+'<div class="midInner">'+mid+'</div></div>';
-  h += '<div class="modesWrap"><div class="modes">';
-  h += '<button class="m hot'+(mode==="hot"?" on":"")+'" data-act="hot">'+SUN+'Chaud</button>';
-  h += '<button class="m cold'+(mode==="cold"?" on":"")+'" data-act="cold">'+SNOW+'Froid</button>';
-  h += '</div>';
-  h += '<div class="modes2">';
-  var vu = TIMED_UNTIL[name];
-  if (vu && vu > now) {
-    var am = TMODES[TIMED_MODE[name] || "wind"];
-    var rem = Math.round((vu - now) / 1000), mm = Math.floor(rem / 60), ss = rem % 60;
-    h += '<button class="m2 on" data-act="timedcancel">'+am.icon+am.lbl+' · '+mm+':'+(ss<10?"0":"")+ss+'</button>';
-  } else if (pick[name]) {
-    var pm = pick[name];
-    h += '<button class="m2" data-act="t30:'+pm+'">30 min</button><button class="m2" data-act="t60:'+pm+'">1 h</button>';
-  } else {
-    h += '<button class="m2'+(mode==="wind"?" on":"")+'" data-act="pick:wind">'+WIND+'Ventilation</button>';
-    h += '<button class="m2'+(mode==="wet"?" on":"")+'" data-act="pick:wet">'+DROP+'Humide</button>';
+  h += '<div class="modesWrap">';
+  if (pick[name]) {   /* choix On / 30 min / 1 h pour un mode minute (ventilation / humide) */
+    var pm = pick[name], pc = MODES[pm];
+    h += '<div class="modes2"><button class="m2 '+pm+' on" data-act="pickclose">'+pc.icon+pc.lbl+'</button></div>';
+    h += '<div class="modes2"><button class="m2" data-act="ton:'+pm+'">On</button><button class="m2" data-act="t30:'+pm+'">30 min</button><button class="m2" data-act="t60:'+pm+'">1 h</button></div>';
+  } else {   /* 4 modes colores : Chaud | Froid puis Ventilation | Humide */
+    h += '<div class="modes2">' + modeBtn(name, "hot", mode, now) + modeBtn(name, "cold", mode, now) + '</div>';
+    h += '<div class="modes2">' + modeBtn(name, "wind", mode, now) + modeBtn(name, "wet", mode, now) + '</div>';
   }
-  h += '</div></div></div>';
+  h += '</div></div>';
   return h;
 }
 
@@ -293,6 +308,9 @@ function setModeAll(m){
   for (var i=0;i<ORDER.length;i++){
     var nm = ORDER[i], st = STATE[nm] || {};
     if (st.online === false) continue;
+    /* Chaud/Froid annulent tout minuteur ventilation/humide en cours */
+    TIMED_UNTIL[nm] = 0; TIMED_MODE[nm] = null; TIMED_PREV[nm] = undefined; pick[nm] = null;
+    if (pickTO[nm]) { clearTimeout(pickTO[nm]); pickTO[nm] = null; }
     if (st.mode === m) continue;
     st.mode = m; STATE[nm] = st; LOCK[nm] = (new Date()).getTime()+4000;
     sendMode(nm, m);
@@ -341,7 +359,7 @@ el("stage").addEventListener("click", function(ev){
   var name = climEl.getAttribute("data-clim"), act = btn.getAttribute("data-act");
   var s = STATE[name] || {};
   if (s.online === false) return;
-  if (act.indexOf("pick") !== 0 && act.indexOf("t30") !== 0 && act.indexOf("t60") !== 0 && act !== "timedcancel") pick[name] = null;
+  if (act.indexOf("pick") !== 0 && act.indexOf("ton") !== 0 && act.indexOf("t30") !== 0 && act.indexOf("t60") !== 0 && act !== "timedcancel" && pick[name]) { pick[name] = null; if (pickTO[name]) { clearTimeout(pickTO[name]); pickTO[name] = null; } }
   if (act === "power") { var nv = !s.on; s.on = nv; STATE[name] = s; LOCK[name] = (new Date()).getTime()+4000; render(); sendPower(name, nv); }
   else if (act === "light") {
     var nl = !(s.raw && s.raw[LIGHT_DP] === true);
@@ -360,15 +378,24 @@ el("stage").addEventListener("click", function(ev){
   else if (act === "hot" || act === "cold") {
     setModeAll(act);   /* mode maison : toutes les clims */
   }
-  else if (act.indexOf("pick:") === 0) {
-    var m2 = act.slice(5);
-    pick[name] = (pick[name] === m2) ? null : m2;   /* ouvre/ferme le choix 30 min / 1 h */
-    render();
-  }
+  else if (act.indexOf("pick:") === 0) { openPick(name, act.slice(5)); }   /* ouvre le choix On / 30 min / 1 h */
+  else if (act === "pickclose") { closePick(name); }
+  else if (act.indexOf("ton:") === 0) { startTimed(name, act.slice(4), 0); }   /* On : sans minuteur */
   else if (act.indexOf("t30:") === 0) { startTimed(name, act.slice(4), 30); }
   else if (act.indexOf("t60:") === 0) { startTimed(name, act.slice(4), 60); }
   else if (act === "timedcancel") { stopTimed(name); }
 });
+
+/* choix On/30min/1h : s'affiche puis se referme tout seul apres 6 s si rien n'est choisi */
+function openPick(name, m){
+  if (pickTO[name]) clearTimeout(pickTO[name]);
+  pick[name] = m; render();
+  pickTO[name] = setTimeout(function(){ pick[name] = null; pickTO[name] = null; render(); }, 6000);
+}
+function closePick(name){
+  if (pickTO[name]) { clearTimeout(pickTO[name]); pickTO[name] = null; }
+  pick[name] = null; render();
+}
 
 /* bouton "Tout eteindre" : coupe toutes les clims allumees */
 function allOff(){
@@ -388,7 +415,7 @@ if (_allOff) _allOff.addEventListener("click", function(){ allOff(); });
 function sendTimed(name, m){   /* m = "wind" (ventilation, dp5=low) ou "wet" (humide, dp5=auto) */
   if (BUSY[name]) { setTimeout(function(){ sendTimed(name, m); }, 300); return; }
   BUSY[name] = true;
-  var fan = TMODES[m].fan;
+  var fan = MODES[m].fan;
   jsonReq("POST", RELAY + "/api/set", { clim: name, dps: { "4": m, "5": fan } }, function(res){
     BUSY[name] = false;
     if (res) { if (res.raw) { res.raw["4"] = m; res.raw["5"] = fan; } res.mode = m; STATE[name] = res; OFFLINE = false; }
@@ -397,10 +424,12 @@ function sendTimed(name, m){   /* m = "wind" (ventilation, dp5=low) ou "wet" (hu
 }
 function startTimed(name, m, minutes){
   var s = STATE[name] || {};
-  if (s.online === false || !TMODES[m]) return;
+  if (s.online === false || !MODES[m] || !MODES[m].timed) return;
+  if (pickTO[name]) { clearTimeout(pickTO[name]); pickTO[name] = null; }
+  /* memorise le mode + consigne a restaurer (pour "On" comme pour les minuteurs) */
   if (s.mode !== "wind" && s.mode !== "wet") { TIMED_PREV[name] = { mode: s.mode || "hot", set: (s.set !== undefined ? s.set : 20) }; }
   else if (!TIMED_PREV[name]) { TIMED_PREV[name] = { mode: "hot", set: (s.set !== undefined ? s.set : 20) }; }
-  TIMED_UNTIL[name] = (new Date()).getTime() + minutes * 60000;
+  TIMED_UNTIL[name] = minutes > 0 ? ((new Date()).getTime() + minutes * 60000) : 0;   /* 0 = On, sans fin */
   TIMED_MODE[name] = m;
   pick[name] = null;
   s.mode = m; STATE[name] = s; LOCK[name] = (new Date()).getTime() + 4000;
@@ -408,11 +437,12 @@ function startTimed(name, m, minutes){
   sendTimed(name, m);
 }
 function stopTimed(name){
+  if (pickTO[name]) { clearTimeout(pickTO[name]); pickTO[name] = null; }
   pick[name] = null;
-  var t = (new Date()).getTime(), active = TIMED_UNTIL[name] && TIMED_UNTIL[name] > t;
+  var t = (new Date()).getTime();
   TIMED_UNTIL[name] = 0; TIMED_MODE[name] = null;
   var p = TIMED_PREV[name]; TIMED_PREV[name] = undefined;
-  if (active && p) {
+  if (p) {
     var s = STATE[name] || {};
     s.mode = p.mode; if (p.set !== undefined) s.set = p.set;
     STATE[name] = s; LOCK[name] = t + 4000;
