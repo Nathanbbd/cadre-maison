@@ -65,7 +65,7 @@
     -webkit-justify-content:center; justify-content:center; }
   .detect { font-size:20px; color:var(--faint); -webkit-flex:none; flex:none; height:30px; }
   .detect b { color:var(--muted); font-weight:700; font-size:23px; }
-  .actv { font-size:18px; font-weight:600; margin-left:12px; }
+  .actv { display:block; text-align:center; font-size:18px; font-weight:600; margin-top:12px; }
   .actv .pdot { display:inline-block; width:9px; height:9px; border-radius:5px; margin-right:7px; vertical-align:middle; }
   .actv.heating { color:var(--hot); }  .actv.heating .pdot { background:var(--hot); -webkit-animation:acpulse 1.6s ease-in-out infinite; animation:acpulse 1.6s ease-in-out infinite; }
   .actv.cooling { color:var(--cold); } .actv.cooling .pdot { background:var(--cold); -webkit-animation:acpulse 1.6s ease-in-out infinite; animation:acpulse 1.6s ease-in-out infinite; }
@@ -235,8 +235,8 @@ function card(name){
   }
   h += '<div class="cTop"><div class="cN">'+esc(LABEL[name]||name)+'</div>'+pw+'</div>';
   var ac = climStatus(s, mode, on);
-  var acHtml = ac ? ' <span class="actv '+ac.c+'"><span class="pdot"></span>'+ac.t+'</span>' : '';
-  var det = (s.detect !== undefined) ? '<div class="detect">Détectée <b>'+fmtDetect(s.detect)+'°</b>'+acHtml+'</div>' : '<div class="detect">&nbsp;</div>';
+  var acHtml = ac ? '<div class="actv '+ac.c+'"><span class="pdot"></span>'+ac.t+'</div>' : '';
+  var det = (s.detect !== undefined) ? '<div class="detect">Détectée <b>'+fmtDetect(s.detect)+'°</b></div>' : '<div class="detect">&nbsp;</div>';
   var mid;
   if (dead) {
     mid = '<div class="offState"><div class="offLbl" style="font-size:30px">Hors ligne</div></div>';
@@ -248,7 +248,7 @@ function card(name){
     mid = '<div class="ventState '+mode+'">'+tmd.icon+'<div class="ventLbl">'+tmd.lbl+'</div><div class="ventSub">'+vsub+'</div></div>';
   } else {
     var set = (pendingSet[name] !== undefined) ? pendingSet[name] : (s.set !== undefined ? s.set : "--");
-    mid = '<div class="setBox"><button class="rb" data-act="minus">\u2212</button><div class="temp"><span class="v">'+esc(set)+'</span><span class="d">°</span><div class="u">consigne</div></div><button class="rb" data-act="plus">+</button></div>';
+    mid = '<div class="setBox"><button class="rb" data-act="minus">\u2212</button><div class="temp"><span class="v">'+esc(set)+'</span><span class="d">°</span><div class="u">consigne</div>'+acHtml+'</div><button class="rb" data-act="plus">+</button></div>';
   }
   h += '<div class="mid">'+det+'<div class="midInner">'+mid+'</div></div>';
   h += '<div class="modesWrap">';
