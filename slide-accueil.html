@@ -9,12 +9,12 @@
   /* Palette du cadre La Plaine (sombre par défaut, clair en journée). */
   :root {
     --bg:#0c2430; --panel:#0f2a36; --ink:#eef3f1; --muted:#9fb8be; --faint:#7f9ba3;
-    --faint2:#5f7f89; --line:#23495a; --accent:#7cc4d6; --gold:#f2b544; --goldbg:rgba(242,181,68,0.14);
+    --faint2:#5f7f89; --line:#23495a; --accent:#7cc4d6; --gold:#f2b544; --goldbg:rgba(242,181,68,0.14); --humhot:#ff6b78;
     --t1:#f2b544; --t2:#7cc4d6; --t3:#8fd3a0;
   }
   :root[data-theme="light"] {
     --bg:#f2f6fb; --panel:#ffffff; --ink:#14254a; --muted:#55657f; --faint:#6b7a92;
-    --faint2:#8b97aa; --line:#dde4ee; --accent:#2c5aa0; --gold:#e08a1e; --goldbg:rgba(224,138,30,0.14);
+    --faint2:#8b97aa; --line:#dde4ee; --accent:#2c5aa0; --gold:#e08a1e; --goldbg:rgba(224,138,30,0.14); --humhot:#cf3444;
     --t1:#e08a1e; --t2:#2c5aa0; --t3:#2f8f6e;
   }
   html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
@@ -94,6 +94,7 @@
   .thVal { font-size: 52px; font-weight: 700; line-height: 1; margin-top: 8px; }
   .thVal span { font-size: 23px; color: var(--muted); vertical-align: top; line-height: 1; margin-left: 1px; }
   .thHum { font-size: 18px; color: var(--faint2); margin-top: 7px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .thHum.high { color: var(--humhot); font-weight: 700; }
   .thHum svg { width: 15px; height: 15px; margin-right: 5px; -webkit-flex: none; flex: none; }
 
   #tides { -webkit-flex: 1; flex: 1; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
@@ -209,7 +210,7 @@ var WX = null, TH = null, TIDES = null, WATER = null, lastLoad = null;
 var GRAVETTE_LAT = 47.134, GRAVETTE_LON = -2.206;   /* Port de la Gravette (temp. de l'eau) */
 
 function mockThermos() { return [{ name: "Pièce de vie", t: 20, h: 47 }, { name: "Dortoir", t: 18, h: 53 }, { name: "Cellier", t: 14, h: 61 }]; }
-var DROPLET = '<svg viewBox="0 0 24 24" fill="none" stroke="var(--faint2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3.6 4.2 6 7.1 6 10a6 6 0 0 1-12 0c0-2.9 2.4-5.8 6-10z"/></svg>';
+var DROPLET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3.6 4.2 6 7.1 6 10a6 6 0 0 1-12 0c0-2.9 2.4-5.8 6-10z"/></svg>';
 
 /* ---------- rendu météo ---------- */
 function dirFr(deg) { if (deg == null) return ""; var d = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"]; return d[Math.round(((deg % 360) / 45)) % 8]; }
@@ -244,7 +245,7 @@ function renderThermos() {
   var list = TH || mockThermos(), dots = ["--t1", "--t2", "--t3"], h = "";
   for (var i = 0; i < list.length; i++) {
     var col = "var(" + (dots[i] || "--t1") + ")";
-    var hum = (list[i].h == null) ? "" : '<div class="thHum">' + DROPLET + frn(list[i].h, 0) + ' %</div>';
+    var hum = (list[i].h == null) ? "" : '<div class="thHum' + (list[i].h > 70 ? ' high' : '') + '">' + DROPLET + frn(list[i].h, 0) + ' %</div>';
     h += '<div class="th"><div class="thName"><span class="thDot" style="background:' + col + '"></span>' + list[i].name + '</div>' +
          '<div class="thVal">' + (list[i].t == null ? "–" : Math.round(list[i].t)) + '<span>°</span></div>' + hum + '</div>';
   }
