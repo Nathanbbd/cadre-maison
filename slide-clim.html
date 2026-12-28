@@ -61,6 +61,8 @@
 
   .mid { -webkit-flex:none; flex:none; height:316px; text-align:center;
     display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column; }
+  /* eteinte : plus de modes en bas, le milieu remplit la carte et se centre */
+  .c.off .mid, .c.dead .mid { -webkit-flex:1; flex:1; height:auto; }
   .midInner { -webkit-flex:1; flex:1; display:-webkit-flex; display:flex; -webkit-flex-direction:column; flex-direction:column;
     -webkit-justify-content:center; justify-content:center; }
   .detect { font-size:20px; color:var(--faint); -webkit-flex:none; flex:none; height:30px; }
