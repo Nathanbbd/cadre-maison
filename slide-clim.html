@@ -98,6 +98,8 @@
   .m.vent { -webkit-flex:none; flex:none; width:100%; height:64px; margin-top:14px; margin-right:0; font-size:22px; }
   .m.on.vent { background:var(--accentbg); border-color:var(--accent); color:var(--accent); }
   .m.on.vent .ic { stroke:var(--accent); }
+  .ventPick { display:-webkit-flex; display:flex; margin-top:14px; }
+  .ventPick .vp { height:64px; font-size:22px; }
   /* etat ventilation (pas de consigne) */
   .ventState { text-align:center; }
   .ventState svg { width:60px; height:60px; }
@@ -140,6 +142,9 @@ var pendingSet = {};  /* consigne en cours de reglage, pas encore envoyee */
 var setTimer = {};    /* minuteur de temporisation par clim */
 var SET_DELAY = 1000; /* on attend 1 s apres le dernier appui avant d'envoyer */
 var LOCK = {};        /* protege l'etat optimiste du rafraichissement pendant qques secondes */
+var VENT_UNTIL = {};  /* fin de la ventilation minutee (ms) par clim */
+var VENT_PREV = {};   /* {mode,set} a restaurer apres la ventilation */
+var ventPick = {};    /* true si on affiche le choix 30 min / 1 h pour cette clim */
 
 function esc(x){ return (""+x).replace(/[<>&]/g, function(m){ return {"<":"&lt;",">":"&gt;","&":"&amp;"}[m]; }); }
 
@@ -147,6 +152,7 @@ function card(name){
   var s = STATE[name] || {};
   var dead = s.online === false || s.on === undefined;
   var on = !!s.on, mode = s.mode || "hot";
+  var now = (new Date()).getTime();
   var cls = "c" + (dead ? " dead" : (on ? " on" : " off"));
   var h = '<div class="'+cls+'" data-clim="'+name+'">';
   var light = !!(s.raw && s.raw[LIGHT_DP] === true);
@@ -163,7 +169,9 @@ function card(name){
   } else if (!on) {
     mid = '<div class="offState" data-act="power">'+POWER+'<div class="offLbl">Éteint</div><div class="offSub">touchez pour allumer</div></div>';
   } else if (mode === "wind") {
-    mid = '<div class="ventState">'+WIND+'<div class="ventLbl">Ventilation</div><div class="ventSub">température non réglable</div></div>';
+    var vsub = "température non réglable", vu0 = VENT_UNTIL[name];
+    if (vu0 && vu0 > now) vsub = "encore " + Math.ceil((vu0 - now) / 60000) + " min";
+    mid = '<div class="ventState">'+WIND+'<div class="ventLbl">Ventilation</div><div class="ventSub">'+vsub+'</div></div>';
   } else {
     var set = (pendingSet[name] !== undefined) ? pendingSet[name] : (s.set !== undefined ? s.set : "--");
     mid = '<div class="setBox"><button class="rb" data-act="minus">\u2212</button><div class="temp"><span class="v">'+esc(set)+'</span><span class="d">°</span><div class="u">consigne</div></div><button class="rb" data-act="plus">+</button></div>';
@@ -173,7 +181,15 @@ function card(name){
   h += '<button class="m hot'+(mode==="hot"?" on":"")+'" data-act="hot">'+SUN+'Chaud</button>';
   h += '<button class="m cold'+(mode==="cold"?" on":"")+'" data-act="cold">'+SNOW+'Froid</button>';
   h += '</div>';
-  h += '<button class="m vent'+(mode==="wind"?" on":"")+'" data-act="vent">'+WIND+'Ventilation</button>';
+  var vu = VENT_UNTIL[name];
+  if (vu && vu > now) {
+    var rem = Math.round((vu - now) / 1000), mm = Math.floor(rem / 60), ss = rem % 60;
+    h += '<button class="m vent on" data-act="ventcancel">'+WIND+'Ventilation · '+mm+':'+(ss<10?"0":"")+ss+'</button>';
+  } else if (ventPick[name]) {
+    h += '<div class="ventPick"><button class="m vp" data-act="vent30">30 min</button><button class="m vp" data-act="vent60">1 h</button></div>';
+  } else {
+    h += '<button class="m vent'+(mode==="wind"?" on":"")+'" data-act="vent">'+WIND+'Ventilation</button>';
+  }
   h += '</div></div>';
   return h;
 }
@@ -289,12 +305,12 @@ function sendLight(name, nv){
     render();
   });
 }
-function sendMode(name, m){
+function sendMode(name, m){   /* chaud/froid : on force aussi la ventilation en auto (dp5) */
   if (BUSY[name]) { setTimeout(function(){ sendMode(name, m); }, 400); return; }
   BUSY[name] = true;
-  jsonReq("POST", RELAY + "/api/set", { clim: name, mode: m }, function(res){
+  jsonReq("POST", RELAY + "/api/set", { clim: name, dps: { "4": m, "5": "auto" } }, function(res){
     BUSY[name] = false;
-    if (res) { res.mode = m; STATE[name] = res; OFFLINE = false; }   /* garde le mode envoye */
+    if (res) { res.mode = m; if (res.raw) { res.raw["4"] = m; res.raw["5"] = "auto"; } STATE[name] = res; OFFLINE = false; }   /* garde le mode envoye */
     render();
   });
 }
@@ -310,6 +326,7 @@ el("stage").addEventListener("click", function(ev){
   var name = climEl.getAttribute("data-clim"), act = btn.getAttribute("data-act");
   var s = STATE[name] || {};
   if (s.online === false) return;
+  if (act !== "vent" && act !== "vent30" && act !== "vent60" && act !== "ventcancel") ventPick[name] = false;
   if (act === "power") { var nv = !s.on; s.on = nv; STATE[name] = s; LOCK[name] = (new Date()).getTime()+4000; render(); sendPower(name, nv); }
   else if (act === "light") {
     var nl = !(s.raw && s.raw[LIGHT_DP] === true);
@@ -329,10 +346,11 @@ el("stage").addEventListener("click", function(ev){
     setModeAll(act);   /* mode maison : toutes les clims */
   }
   else if (act === "vent") {
-    if (s.online === false) return;
-    s.mode = "wind"; STATE[name] = s; LOCK[name] = (new Date()).getTime()+4000; render();
-    sendMode(name, "wind");   /* ventilation : seulement cette clim (independante) */
+    ventPick[name] = !ventPick[name]; render();   /* ouvre/ferme le choix 30 min / 1 h */
   }
+  else if (act === "vent30") { startVent(name, 30); }
+  else if (act === "vent60") { startVent(name, 60); }
+  else if (act === "ventcancel") { stopVent(name); }
 });
 
 /* bouton "Tout eteindre" : coupe toutes les clims allumees */
@@ -347,6 +365,52 @@ function allOff(){
 }
 var _allOff = el("allOff");
 if (_allOff) _allOff.addEventListener("click", function(){ allOff(); });
+
+/* --- Ventilation minutee (30 min / 1 h) : passe en ventilation (dp4=wind + dp5=low),
+   puis restaure le mode (chaud/froid) et la consigne qui etaient la avant. --- */
+function sendVent(name){
+  if (BUSY[name]) { setTimeout(function(){ sendVent(name); }, 300); return; }
+  BUSY[name] = true;
+  jsonReq("POST", RELAY + "/api/set", { clim: name, dps: { "4": "wind", "5": "low" } }, function(res){
+    BUSY[name] = false;
+    if (res) { if (res.raw) { res.raw["4"] = "wind"; res.raw["5"] = "low"; } res.mode = "wind"; STATE[name] = res; OFFLINE = false; }
+    render();
+  });
+}
+function startVent(name, minutes){
+  var s = STATE[name] || {};
+  if (s.online === false) return;
+  if (s.mode !== "wind") { VENT_PREV[name] = { mode: s.mode || "hot", set: (s.set !== undefined ? s.set : 20) }; }
+  else if (!VENT_PREV[name]) { VENT_PREV[name] = { mode: "hot", set: (s.set !== undefined ? s.set : 20) }; }
+  VENT_UNTIL[name] = (new Date()).getTime() + minutes * 60000;
+  ventPick[name] = false;
+  s.mode = "wind"; STATE[name] = s; LOCK[name] = (new Date()).getTime() + 4000;
+  render();
+  sendVent(name);
+}
+function stopVent(name){
+  ventPick[name] = false;
+  var t = (new Date()).getTime(), active = VENT_UNTIL[name] && VENT_UNTIL[name] > t;
+  VENT_UNTIL[name] = 0;
+  var p = VENT_PREV[name]; VENT_PREV[name] = undefined;
+  if (active && p) {
+    var s = STATE[name] || {};
+    s.mode = p.mode; if (p.set !== undefined) s.set = p.set;
+    STATE[name] = s; LOCK[name] = t + 4000;
+    render();
+    sendMode(name, p.mode);                          /* restaure chaud/froid (+ ventilation auto) */
+    if (p.set !== undefined) sendSet(name, p.set);   /* restaure la consigne */
+  } else { render(); }
+}
+/* tic 1 s : met a jour le compte a rebours et restaure a la fin du minuteur */
+setInterval(function () {
+  var t = (new Date()).getTime(), need = false;
+  for (var i = 0; i < ORDER.length; i++) {
+    var nm = ORDER[i], vu = VENT_UNTIL[nm];
+    if (vu) { if (vu <= t) { stopVent(nm); } else { need = true; } }
+  }
+  if (need) render();
+}, 1000);
 
 /* rafraichit l'etat regulierement quand la slide est visible (~6 s) */
 cadreSlide("clim", { render: render, load: load, refreshMin: 0.1 });
