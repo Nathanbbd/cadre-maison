@@ -65,6 +65,13 @@
     -webkit-justify-content:center; justify-content:center; }
   .detect { font-size:20px; color:var(--faint); -webkit-flex:none; flex:none; height:30px; }
   .detect b { color:var(--muted); font-weight:700; font-size:23px; }
+  .actv { font-size:18px; font-weight:600; margin-left:12px; }
+  .actv .pdot { display:inline-block; width:9px; height:9px; border-radius:5px; margin-right:7px; vertical-align:middle; }
+  .actv.heating { color:var(--hot); }  .actv.heating .pdot { background:var(--hot); -webkit-animation:acpulse 1.6s ease-in-out infinite; animation:acpulse 1.6s ease-in-out infinite; }
+  .actv.cooling { color:var(--cold); } .actv.cooling .pdot { background:var(--cold); -webkit-animation:acpulse 1.6s ease-in-out infinite; animation:acpulse 1.6s ease-in-out infinite; }
+  .actv.idle { color:var(--faint); }   .actv.idle .pdot { background:var(--faint2); }
+  @-webkit-keyframes acpulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  @keyframes acpulse { 0%,100%{opacity:1} 50%{opacity:.3} }
   .setBox { display:-webkit-flex; display:flex; -webkit-align-items:center; align-items:center; -webkit-justify-content:center; justify-content:center; }
   .rb { width:92px; height:92px; border-radius:46px; border:2px solid var(--line); background:transparent; color:var(--ink);
     font-size:54px; font-weight:300; line-height:82px; text-align:center; -webkit-flex:none; flex:none; cursor:pointer; -webkit-user-select:none; user-select:none; }
@@ -169,6 +176,28 @@ var MODES = {
   wet:  { lbl: "Humide",      icon: DROP, cls: "wet",  fan: "auto", timed: true }
 };
 var pickTO = {};   /* minuteur d'auto-fermeture du choix On/30min/1h */
+/* Le cadre tourne en diaporama : la slide Clim est rechargee souvent. On garde donc les
+   minuteurs (ventilation/humide) dans localStorage pour qu'ils survivent aux rechargements :
+   le compte a rebours continue de descendre et la clim revient bien a son mode d'avant. */
+var TKEY = "cadre_clim_timers";
+function saveTimers(){
+  try {
+    var o = {};
+    for (var i = 0; i < ORDER.length; i++) { var n = ORDER[i];
+      if (TIMED_MODE[n]) o[n] = { until: TIMED_UNTIL[n] || 0, mode: TIMED_MODE[n], prev: TIMED_PREV[n] || null };
+    }
+    localStorage.setItem(TKEY, JSON.stringify(o));
+  } catch (e) {}
+}
+function loadTimers(){
+  try {
+    var o = JSON.parse(localStorage.getItem(TKEY) || "{}");
+    for (var n in o) { if (o.hasOwnProperty(n)) {
+      TIMED_UNTIL[n] = o[n].until || 0; TIMED_MODE[n] = o[n].mode; TIMED_PREV[n] = o[n].prev || undefined;
+    }}
+  } catch (e) {}
+}
+loadTimers();
 /* un bouton de mode (carre colore) ; les modes minutes ouvrent le choix, les autres s'appliquent direct */
 function modeBtn(name, m, cur, now){
   var c = MODES[m], on = (cur === m), lbl = c.lbl;
@@ -182,6 +211,15 @@ function modeBtn(name, m, cur, now){
 
 function esc(x){ return (""+x).replace(/[<>&]/g, function(m){ return {"<":"&lt;",">":"&gt;","&":"&amp;"}[m]; }); }
 
+/* La clim chauffe/refroidit vraiment quand elle est allumee en chaud/froid et
+   que la temperature detectee n'a pas encore atteint la consigne (sinon elle est au repos). */
+function climStatus(s, mode, on){
+  if (!on || (mode !== "hot" && mode !== "cold")) return null;
+  var det = s.detect, set = (s.set !== undefined ? s.set : null), db = 0.3;
+  if (det == null || set == null) return null;
+  if (mode === "hot")  return det < set - db ? { t: "chauffe",   c: "heating" } : { t: "au repos", c: "idle" };
+  return det > set + db ? { t: "refroidit", c: "cooling" } : { t: "au repos", c: "idle" };
+}
 function card(name){
   var s = STATE[name] || {};
   var dead = s.online === false || s.on === undefined;
@@ -196,7 +234,9 @@ function card(name){
        + '<div class="pwOn" data-act="power">'+POWER+'</div>';
   }
   h += '<div class="cTop"><div class="cN">'+esc(LABEL[name]||name)+'</div>'+pw+'</div>';
-  var det = (s.detect !== undefined) ? '<div class="detect">Détectée <b>'+fmtDetect(s.detect)+'°</b></div>' : '<div class="detect">&nbsp;</div>';
+  var ac = climStatus(s, mode, on);
+  var acHtml = ac ? ' <span class="actv '+ac.c+'"><span class="pdot"></span>'+ac.t+'</span>' : '';
+  var det = (s.detect !== undefined) ? '<div class="detect">Détectée <b>'+fmtDetect(s.detect)+'°</b>'+acHtml+'</div>' : '<div class="detect">&nbsp;</div>';
   var mid;
   if (dead) {
     mid = '<div class="offState"><div class="offLbl" style="font-size:30px">Hors ligne</div></div>';
@@ -432,6 +472,7 @@ function startTimed(name, m, minutes){
   TIMED_UNTIL[name] = minutes > 0 ? ((new Date()).getTime() + minutes * 60000) : 0;   /* 0 = On, sans fin */
   TIMED_MODE[name] = m;
   pick[name] = null;
+  saveTimers();
   s.mode = m; STATE[name] = s; LOCK[name] = (new Date()).getTime() + 4000;
   render();
   sendTimed(name, m);
@@ -442,6 +483,7 @@ function stopTimed(name){
   var t = (new Date()).getTime();
   TIMED_UNTIL[name] = 0; TIMED_MODE[name] = null;
   var p = TIMED_PREV[name]; TIMED_PREV[name] = undefined;
+  saveTimers();
   if (p) {
     var s = STATE[name] || {};
     s.mode = p.mode; if (p.set !== undefined) s.set = p.set;
@@ -456,7 +498,15 @@ setInterval(function () {
   var t = (new Date()).getTime(), need = false;
   for (var i = 0; i < ORDER.length; i++) {
     var nm = ORDER[i], vu = TIMED_UNTIL[nm];
-    if (vu) { if (vu <= t) { stopTimed(nm); } else { need = true; } }
+    if (vu) {
+      if (vu <= t) {
+        /* minuteur fini : on restaure le mode d'avant, sauf si la clim a ete changee
+           entre-temps depuis l'appli Tuya (on ne force alors rien) */
+        var sm = STATE[nm] && STATE[nm].mode;
+        if (sm && sm !== TIMED_MODE[nm]) { TIMED_UNTIL[nm] = 0; TIMED_MODE[nm] = null; TIMED_PREV[nm] = undefined; saveTimers(); need = true; }
+        else { stopTimed(nm); }
+      } else { need = true; }
+    }
   }
   if (need) render();
 }, 1000);
