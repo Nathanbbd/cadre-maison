@@ -199,6 +199,8 @@ function mockPayload() {
 
 /* ---------- rendu ---------- */
 var EXT = [], lastLoad = null;
+/* défilement de la courbe au doigt : PAN = décalage (ms) de la fenêtre, retour auto à "maintenant" */
+var PAN = 0, NOWMS = Date.now(), panning = false, panStartX = 0, panStartVal = 0, panTO = null, panAnim = null, redrawReq = null;
 
 function renderTop(now) {
   var next = null, prev = null;
@@ -222,7 +224,8 @@ function renderTop(now) {
 
 function renderCurve(now) {
   var svg = el("curve"), W = 1168, Hh = 330, top = 46, bottom = 286;
-  var t0 = now.getTime() - 6 * 3600000, t1 = now.getTime() + 18 * 3600000;
+  NOWMS = now.getTime();
+  var t0 = now.getTime() - 6 * 3600000 + PAN, t1 = now.getTime() + 18 * 3600000 + PAN;
   var lo = 0, hi = 6.2;
   function X(t) { return (t - t0) / (t1 - t0) * W; }
   function Y(h) { return bottom - (h - lo) / (hi - lo) * (bottom - top); }
@@ -313,6 +316,51 @@ function renderDays(now) {
 function daysFade() { var b = el("days"); el("daysFade").className = (b.scrollLeft + b.clientWidth >= b.scrollWidth - 4) ? "end" : ""; }
 el("days").addEventListener("scroll", function () { lastDaysTouch = Date.now(); daysFade(); });
 el("days").addEventListener("touchstart", function () { lastDaysTouch = Date.now(); });
+
+/* Marée au doigt : glisser la courbe pour voir plus loin dans le temps, retour auto à "maintenant" */
+(function () {
+  var wrap = el("curveWrap");
+  if (!wrap) return;
+  var MSPX = 24 * 3600000 / 1168;   /* ms par pixel (fenêtre de 24 h sur 1168 px) */
+  function panMax() {
+    if (!EXT || !EXT.length) return 6 * 3600000;
+    var last = EXT[EXT.length - 1].date.getTime();
+    return Math.max(0, Math.min(3 * 24 * 3600000, last - (NOWMS + 18 * 3600000) - 3600000));
+  }
+  function clampPan(p) { return Math.max(-6 * 3600000, Math.min(panMax(), p)); }
+  function redraw() { renderCurve(new Date(NOWMS)); }
+  function schedule() {
+    if (redrawReq) return;
+    redrawReq = (window.requestAnimationFrame ? requestAnimationFrame : function (cb) { return setTimeout(cb, 16); })(function () { redrawReq = null; redraw(); });
+  }
+  function animateBack() {
+    if (panAnim && window.cancelAnimationFrame) cancelAnimationFrame(panAnim);
+    var from = PAN, start = Date.now();
+    (function step() {
+      var k = Math.min(1, (Date.now() - start) / 500), e = 1 - Math.pow(1 - k, 3);
+      PAN = from * (1 - e); redraw();
+      if (k < 1) { panAnim = window.requestAnimationFrame ? requestAnimationFrame(step) : setTimeout(step, 16); }
+      else { PAN = 0; panAnim = null; redraw(); }
+    })();
+  }
+  wrap.addEventListener("touchstart", function (ev) {
+    panning = true; panStartX = ev.touches[0].clientX; panStartVal = PAN;
+    if (panTO) { clearTimeout(panTO); panTO = null; }
+    if (panAnim && window.cancelAnimationFrame) { cancelAnimationFrame(panAnim); panAnim = null; }
+  }, { passive: true });
+  wrap.addEventListener("touchmove", function (ev) {
+    if (!panning) return;
+    var dx = ev.touches[0].clientX - panStartX;
+    PAN = clampPan(panStartVal - dx * MSPX);
+    if (ev.cancelable) ev.preventDefault();
+    schedule();
+  }, { passive: false });
+  wrap.addEventListener("touchend", function () {
+    panning = false;
+    if (panTO) clearTimeout(panTO);
+    panTO = setTimeout(animateBack, 4000);
+  });
+})();
 
 function render() {
   if (!EXT.length) return;
