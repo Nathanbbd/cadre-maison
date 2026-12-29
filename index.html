@@ -68,7 +68,8 @@
     -webkit-align-items: center; align-items: center;
   }
   #pauseBadge svg { width: 18px; height: 18px; margin-right: 10px; display: block; }
-  body.paused #pauseBadge { display: -webkit-flex; display: flex; }
+  /* badge « En pause · toucher pour reprendre » masqué : la pause/reprise reste active, juste plus affichée */
+  body.paused #pauseBadge { display: none; }
   body.paused #nextLbl { display: none; }
 
   #blackout { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background: #000; z-index: 50;
