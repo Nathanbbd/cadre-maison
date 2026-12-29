@@ -52,6 +52,11 @@
   .eDay { font-size: 15px; font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: 0.5px; }
   .eTime { font-size: 26px; font-weight: 700; color: var(--accent); line-height: 1.1; }
   .eEnd { font-size: 17px; font-weight: 600; color: var(--muted); margin-top: 1px; }
+  /* en-tête de commune (regroupement) */
+  .eCity { font-size: 23px; font-weight: 700; color: var(--accent); margin: 16px 0 2px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .eCity .eCnt { font-size: 16px; font-weight: 700; color: var(--faint2); background: var(--marketbg); border-radius: 11px; padding: 1px 10px; margin-left: 10px; }
+  .eGrp:first-child .eCity { margin-top: 0; }
+  .eGrp .e:first-of-type { border-top: none; }
   /* liste des sorties : défile au doigt, fondu en bas quand il y en a d'autres */
   #outWrap { position: relative; }
   #outList { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
@@ -173,13 +178,30 @@ function render() {
   if (!out.length) el("outList").innerHTML = '<div class="empty">Rien de prévu ' + (isToday ? "aujourd'hui" : "ce jour-là") + '.</div>';
   else {
     h = "";
+    /* regroupement par commune : groupes ordonnés par nb d'événements (puis heure, puis nom) */
+    var groups = {}, order = [];
     for (var j = 0; j < out.length; j++) {
-      var o = out[j], multi = o.start < SEL || (o.end && o.end > o.start);
-      var top = multi ? "Jusqu'au " + (+o.end.slice(8, 10)) + "/" + o.end.slice(5, 7) : "";
-      var fin = o.endTime && o.endTime !== o.time ? (o.time ? "à " : "jusqu'à ") + hm(o.endTime) : "";
-      h += '<div class="e"><div class="eD"><div class="eDay">' + esc(top) + '</div><div class="eTime cond">' + esc(hm(o.time)) + '</div>' +
-           (fin ? '<div class="eEnd cond">' + esc(fin) + '</div>' : '') + '</div>' +
-           '<div class="eB"><div class="eN">' + esc(nice(o.title)) + '</div><div class="eC">' + esc(o.city) + (o.place ? " · " + esc(o.place) : "") + '</div></div></div>';
+      var cy = out[j].city || "Ailleurs";
+      if (!groups[cy]) { groups[cy] = []; order.push(cy); }
+      groups[cy].push(out[j]);
+    }
+    order.sort(function (a, b) {
+      var d = groups[b].length - groups[a].length; if (d) return d;
+      var ta = groups[a][0].time || "99", tb = groups[b][0].time || "99"; if (ta !== tb) return ta < tb ? -1 : 1;
+      return a < b ? -1 : 1;
+    });
+    for (var g = 0; g < order.length; g++) {
+      var cy2 = order[g], ev = groups[cy2];
+      h += '<div class="eGrp"><div class="eCity">' + esc(cy2) + ' <span class="eCnt">' + ev.length + '</span></div>';
+      for (var k2 = 0; k2 < ev.length; k2++) {
+        var o = ev[k2], multi = o.start < SEL || (o.end && o.end > o.start);
+        var top = multi ? "Jusqu'au " + (+o.end.slice(8, 10)) + "/" + o.end.slice(5, 7) : "";
+        var fin = o.endTime && o.endTime !== o.time ? (o.time ? "à " : "jusqu'à ") + hm(o.endTime) : "";
+        h += '<div class="e"><div class="eD"><div class="eDay">' + esc(top) + '</div><div class="eTime cond">' + esc(hm(o.time)) + '</div>' +
+             (fin ? '<div class="eEnd cond">' + esc(fin) + '</div>' : '') + '</div>' +
+             '<div class="eB"><div class="eN">' + esc(nice(o.title)) + '</div>' + (o.place ? '<div class="eC">' + esc(o.place) + '</div>' : '') + '</div></div>';
+      }
+      h += '</div>';
     }
     el("outList").innerHTML = h;
   }
