@@ -81,6 +81,26 @@
 
   /* ---------- Réglages (toucher l'heure) ---------- */
   #navClock { cursor: pointer; }
+  #wifiBtn { margin-left: 16px; padding: 7px 15px; border-radius: 19px; background: var(--navactive); color: #fff;
+             font-size: 18px; font-weight: 600; cursor: pointer; white-space: nowrap;
+             display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  #wifiBtn svg { width: 21px; height: 21px; margin-right: 8px; }
+  #wifiModal { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 200; display: none;
+               background: rgba(0,0,0,0.62); -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
+  #wifiCard { background: #fff; color: #15223c; border-radius: 28px; padding: 34px 44px; text-align: center; width: 560px; max-width: 86%; }
+  #wifiTitle { font-size: 38px; font-weight: 800; margin-bottom: 20px; }
+  #wifiQr { width: 340px; height: 340px; margin: 0 auto 16px; }
+  #wifiQr svg { width: 100%; height: 100%; display: block; }
+  #wifiScan { font-size: 20px; color: #5a6a86; margin-bottom: 16px; }
+  #wifiSsid, #wifiPass { font-size: 24px; margin-top: 6px; }
+  #wifiSsid b, #wifiPass b { font-weight: 700; }
+  #wifiPass b { font-family: monospace; letter-spacing: 1px; word-break: break-all; }
+  #wifiClose { margin-top: 26px; display: inline-block; padding: 14px 44px; border-radius: 22px; background: #eef1f6; color: #33415c; font-size: 22px; font-weight: 700; cursor: pointer; }
+  #wifiSetup { text-align: left; }
+  .wfLbl { font-size: 18px; color: #5a6a86; margin: 12px 0 5px; }
+  .wfIn { width: 100%; box-sizing: border-box; font-size: 24px; padding: 12px 14px; border: 2px solid #dde4ee; border-radius: 12px; outline: none; }
+  .wfSave { margin-top: 20px; text-align: center; padding: 15px; border-radius: 14px; background: var(--navactive); color: #fff; font-size: 22px; font-weight: 700; cursor: pointer; }
+  .wfHint { font-size: 15px; color: #8b97aa; margin-top: 14px; text-align: center; }
   #settings { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 50; display: none;
     background: rgba(0,0,0,0.55); -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; }
   #settings.on { display: -webkit-flex; display: flex; }
@@ -120,8 +140,14 @@
     <div id="setFoot"><div class="sBtn" id="setReset">Revenir aux réglages d'origine</div><div class="sBtn" id="setClose">Terminé</div></div>
   </div></div>
   <div id="blackout"><div id="blackMsg"></div></div>
+  <div id="wifiModal"><div id="wifiCard">
+    <div id="wifiTitle">Se connecter au Wi-Fi</div>
+    <div id="wifiBody"></div>
+    <div id="wifiClose">Fermer</div>
+  </div></div>
 
 <script src="common.js"></script>
+<script src="qrcode.js"></script>
 <script>
 /* ======================= Catalogue des pages ======================= */
 var CATALOG = {
@@ -196,9 +222,11 @@ function buildUI(pages) {
     sh += '<iframe class="slide" id="s' + i + '" src="' + c.src + '"></iframe>';
     nh += '<div class="navBtn" data-i="' + i + '" title="' + c.title + '"><div class="pill"><span class="pf"></span>' + c.icon + '<span class="lbl">' + (c.short || c.title) + '</span></div></div>';
   }
-  slidesBox.innerHTML = sh; navBox.innerHTML = nh + '<div id="navRight"><div id="pauseBadge"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="2" width="4" height="14" rx="1" fill="#fff"/><rect x="11" y="2" width="4" height="14" rx="1" fill="#fff"/></svg>En pause · toucher pour reprendre</div><div id="nextLbl"></div><div id="navClock"></div></div>';
+  slidesBox.innerHTML = sh; navBox.innerHTML = nh + '<div id="navRight"><div id="pauseBadge"><svg viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="2" width="4" height="14" rx="1" fill="#fff"/><rect x="11" y="2" width="4" height="14" rx="1" fill="#fff"/></svg>En pause · toucher pour reprendre</div><div id="nextLbl"></div><div id="navClock"></div><div id="wifiBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 8.5a15 15 0 0 1 19 0M5.5 12a10.5 10.5 0 0 1 13 0M8.5 15.3a6 6 0 0 1 7 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="19" r="1.6" fill="#fff"/></svg>Wi-Fi</div></div>';
   pauseBadge = document.getElementById("pauseBadge");
   pauseBadge.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); resumeRotation(); };
+  var wifiBtnEl = document.getElementById("wifiBtn");
+  if (wifiBtnEl) wifiBtnEl.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); openWifi(); };
   nextLbl = document.getElementById("nextLbl"); navClock = document.getElementById("navClock"); updateClock();
   navClock.onclick = function (e) { if (e && e.stopPropagation) e.stopPropagation(); openSettings(); };
   slides = []; for (i = 0; i < N; i++) slides.push(document.getElementById("s" + i));
@@ -381,6 +409,46 @@ loop();
 var ADMIN_URL = "https://cadre-adminlpl.boisbourdinnathande.workers.dev";
 var ST = null, wakeUntil = 0, curSig = sig(PAGES);
 function hhmmNow() { var d = new Date(); function p(n) { return n < 10 ? "0" + n : "" + n; } return p(d.getHours()) + ":" + p(d.getMinutes()); }
+
+/* ===== QR Wi-Fi : identifiants gardes UNIQUEMENT sur ce cadre (localStorage), jamais dans le repo public ===== */
+var WIFI_SSID_K = "cadre.wifi.ssid", WIFI_PASS_K = "cadre.wifi.pass", WIFI_ENC_K = "cadre.wifi.enc";
+function wifiH(s) { return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function wifiEsc(s) { return (s || "").replace(/([\\;,:"])/g, "\\$1"); }
+function wifiCreds() {
+  try { return { ssid: localStorage.getItem(WIFI_SSID_K) || "", pass: localStorage.getItem(WIFI_PASS_K) || "", enc: localStorage.getItem(WIFI_ENC_K) || "WPA" }; }
+  catch (e) { return { ssid: "", pass: "", enc: "WPA" }; }
+}
+function openWifi() {
+  var c = wifiCreds(), body = document.getElementById("wifiBody"), title = document.getElementById("wifiTitle");
+  if (!c.ssid || !c.pass) {
+    title.innerHTML = "Configurer le Wi-Fi";
+    body.innerHTML = '<div id="wifiSetup"><div class="wfLbl">Nom du reseau (SSID)</div><input id="wfSsid" class="wfIn" value="' + wifiH(c.ssid) + '">' +
+      '<div class="wfLbl">Mot de passe</div><input id="wfPass" class="wfIn" value="' + wifiH(c.pass) + '">' +
+      '<div class="wfSave" id="wfSave">Enregistrer</div><div class="wfHint">Enregistre uniquement sur ce cadre, jamais en ligne.</div></div>';
+    document.getElementById("wfSave").onclick = function () {
+      try {
+        localStorage.setItem(WIFI_SSID_K, document.getElementById("wfSsid").value);
+        localStorage.setItem(WIFI_PASS_K, document.getElementById("wfPass").value);
+        localStorage.setItem(WIFI_ENC_K, "WPA");
+      } catch (e) {}
+      openWifi();
+    };
+  } else {
+    title.innerHTML = "Se connecter au Wi-Fi";
+    var payload = "WIFI:T:" + (c.enc || "WPA") + ";S:" + wifiEsc(c.ssid) + ";P:" + wifiEsc(c.pass) + ";;", svg = "";
+    try { var qr = qrcode(0, "M"); qr.addData(payload); qr.make(); svg = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); }
+    catch (e) { svg = '<div style="padding:50px;color:#999;font-size:20px">QR indisponible</div>'; }
+    body.innerHTML = '<div id="wifiQr">' + svg + '</div><div id="wifiScan">Scannez avec l\'appareil photo de votre telephone</div>' +
+      '<div id="wifiSsid">Reseau&nbsp;: <b>' + wifiH(c.ssid) + '</b></div><div id="wifiPass">Mot de passe&nbsp;: <b>' + wifiH(c.pass) + '</b></div>';
+  }
+  document.getElementById("wifiModal").style.display = "flex";
+  pauseRotation();
+}
+function closeWifi() { var m = document.getElementById("wifiModal"); if (m) m.style.display = "none"; }
+(function () {
+  var cl = document.getElementById("wifiClose"); if (cl) cl.onclick = closeWifi;
+  var md = document.getElementById("wifiModal"); if (md) md.onclick = function (e) { if (e.target === this) closeWifi(); };
+})();
 function applyBlackout() {
   var bo = document.getElementById("blackout"), msg = document.getElementById("blackMsg");
   var black = ST && ST.blackout && Date.now() > wakeUntil;
