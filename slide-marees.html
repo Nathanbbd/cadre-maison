@@ -48,7 +48,7 @@
   #coef.big #coefVal { color: var(--gold); }
   #coefLbl { font-size: 17px; color: var(--muted); margin-top: 4px; }
 
-  #curveWrap { position: relative; height: 330px; margin: 0 56px; -ms-touch-action: none; touch-action: none; }
+  #curveWrap { position: relative; height: 330px; margin: 0 56px; overflow: hidden; -ms-touch-action: none; touch-action: none; }
   #curve { display: block; }
 
   /* jours : 6 visibles, on fait glisser du doigt pour voir les suivants */
@@ -200,7 +200,7 @@ function mockPayload() {
 /* ---------- rendu ---------- */
 var EXT = [], lastLoad = null;
 /* défilement de la courbe au doigt : PAN = décalage (ms) de la fenêtre, retour auto à "maintenant" */
-var PAN = 0, NOWMS = Date.now(), panning = false, panStartX = 0, panStartVal = 0, panTO = null, panAnim = null, redrawReq = null;
+var PAN = 0, NOWMS = Date.now(), REST_TX = 0, PXPERMS = 1168 / (24 * 3600000), AHEAD_MS = 54 * 3600000, panning = false, panStartX = 0, panStartVal = 0, panTO = null, panAnim = null;
 
 function renderTop(now) {
   var next = null, prev = null;
@@ -222,12 +222,23 @@ function renderTop(now) {
   el("coef").className = (pm.coef >= 95) ? "big" : "";
 }
 
+/* La courbe est dessinée UNE fois sur une large plage (passé proche -> plusieurs jours),
+   puis on la fait glisser via un simple translate du groupe <g> : aucun redessin pendant le doigt,
+   donc c'est fluide même sur le vieux WebView du cadre. Le <svg> (1168 de large) découpe ce qui dépasse. */
 function renderCurve(now) {
   var svg = el("curve"), W = 1168, Hh = 330, top = 46, bottom = 286;
   NOWMS = now.getTime();
-  var t0 = now.getTime() - 6 * 3600000 + PAN, t1 = now.getTime() + 18 * 3600000 + PAN;
+  PXPERMS = W / (24 * 3600000);
+  var PASTH = 12 * 3600000;
+  AHEAD_MS = 54 * 3600000;
+  if (EXT && EXT.length) {
+    AHEAD_MS = Math.max(30 * 3600000, Math.min(AHEAD_MS, EXT[EXT.length - 1].date.getTime() - now.getTime() + 2 * 3600000));
+  }
+  var t0 = now.getTime() - PASTH, t1 = now.getTime() + AHEAD_MS;
+  var FW = (t1 - t0) * PXPERMS;                               /* largeur totale dessinée */
+  REST_TX = -(now.getTime() - 6 * 3600000 - t0) * PXPERMS;    /* au repos : bord gauche = maintenant-6h */
   var lo = 0, hi = 6.2;
-  function X(t) { return (t - t0) / (t1 - t0) * W; }
+  function X(t) { return (t - t0) * PXPERMS; }
   function Y(h) { return bottom - (h - lo) / (hi - lo) * (bottom - top); }
 
   var pts = [], s = "";
@@ -235,8 +246,8 @@ function renderCurve(now) {
     var h = heightAt(EXT, new Date(t));
     if (h !== null) pts.push(X(t).toFixed(1) + "," + Y(h).toFixed(1));
   }
-  s += '<rect x="0" y="' + bottom + '" width="' + W + '" height="' + (Hh - bottom) + '" fill="' + C("sand") + '" opacity="0.10"/>';
-  s += '<polygon points="0,' + bottom + " " + pts.join(" ") + " " + W + "," + bottom + '" fill="' + C("water") + '" opacity="0.55"/>';
+  s += '<rect x="0" y="' + bottom + '" width="' + FW.toFixed(0) + '" height="' + (Hh - bottom) + '" fill="' + C("sand") + '" opacity="0.10"/>';
+  s += '<polygon points="0,' + bottom + " " + pts.join(" ") + " " + FW.toFixed(1) + "," + bottom + '" fill="' + C("water") + '" opacity="0.55"/>';
   s += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="' + C("wave") + '" stroke-width="3"/>';
 
   var first = new Date(t0); first.setMinutes(0, 0, 0);
@@ -258,13 +269,12 @@ function renderCurve(now) {
     var e = EXT[i], t2 = e.date.getTime();
     if (t2 < t0 || t2 > t1) continue;
     var ex = X(t2), ey = Y(e.height), isPM = e.type === "PM";
-    var anchor = ex < 60 ? "start" : (ex > W - 60 ? "end" : "middle");
     s += '<circle cx="' + ex + '" cy="' + ey + '" r="5" fill="' + (isPM ? C("ink") : C("sand")) + '"/>';
     /* PM : hauteur puis heure au-dessus du point ; BM : heure puis hauteur, au-dessus du point aussi */
     var ty = isPM ? ey - 16 : ey - 36;
-    s += '<text x="' + ex + '" y="' + ty + '" fill="' + C("ink") + '" font-size="20" font-weight="600" text-anchor="' + anchor + '"' + halo + '>' +
+    s += '<text x="' + ex + '" y="' + ty + '" fill="' + C("ink") + '" font-size="20" font-weight="600" text-anchor="middle"' + halo + '>' +
       (isPM ? "PM " : "BM ") + hhmm(e.date) + "</text>";
-    s += '<text x="' + ex + '" y="' + (ty + (isPM ? -22 : 19)) + '" fill="' + C("muted") + '" font-size="15" text-anchor="' + anchor + '"' + halo + '>' +
+    s += '<text x="' + ex + '" y="' + (ty + (isPM ? -22 : 19)) + '" fill="' + C("muted") + '" font-size="15" text-anchor="middle"' + halo + '>' +
       fr(e.height, 2) + " m" + (isPM && e.coef ? ", coef " + e.coef : "") + "</text>";
   }
 
@@ -274,7 +284,15 @@ function renderCurve(now) {
   for (var k = 0; k < EXT.length; k++) if (EXT[k].type === "PM" && Math.abs(X(EXT[k].date.getTime()) - nx) < 120) nearPM = true;
   s += '<text x="' + (nx + 10) + '" y="' + (nearPM ? bottom - 10 : top - 16) + '" fill="' + C("gold") + '" font-size="16" font-weight="600"' + halo + '>' + hhmm(now) + "</text>";
 
-  svg.innerHTML = s;
+  svg.innerHTML = '<g id="curveG">' + s + '</g>';
+  applyPan();
+}
+
+/* glissement = simple translate du groupe (quasi gratuit) */
+function applyPan() {
+  var g = el("curveG");
+  if (g) g.setAttribute("transform", "translate(" + (REST_TX - PAN * PXPERMS).toFixed(1) + ",0)");
+  try { if (window.parent && window.parent.cadreHold) window.parent.cadreHold(Math.abs(PAN) > 60000); } catch (e) {}
 }
 
 function renderDays(now) {
@@ -322,29 +340,15 @@ el("days").addEventListener("touchstart", function () { lastDaysTouch = Date.now
   var wrap = el("curveWrap");
   if (!wrap) return;
   var MSPX = 1.7 * 24 * 3600000 / 1168;   /* ms par pixel : plus sensible (moins de course du doigt) */
-  function panMax() {
-    if (!EXT || !EXT.length) return 6 * 3600000;
-    var last = EXT[EXT.length - 1].date.getTime();
-    return Math.max(0, Math.min(3 * 24 * 3600000, last - (NOWMS + 18 * 3600000) - 3600000));
-  }
-  function clampPan(p) { return Math.max(-6 * 3600000, Math.min(panMax(), p)); }
-  function redraw() {
-    renderCurve(new Date(NOWMS));
-    /* tant qu'on n'est pas revenu à "maintenant", on garde la slide affichée (pas de défilement du diaporama) */
-    try { if (window.parent && window.parent.cadreHold) window.parent.cadreHold(Math.abs(PAN) > 60000); } catch (e) {}
-  }
-  function schedule() {
-    if (redrawReq) return;
-    redrawReq = (window.requestAnimationFrame ? requestAnimationFrame : function (cb) { return setTimeout(cb, 16); })(function () { redrawReq = null; redraw(); });
-  }
+  function clampPan(p) { return Math.max(-6 * 3600000, Math.min(AHEAD_MS - 18 * 3600000, p)); }
   function animateBack() {
     if (panAnim && window.cancelAnimationFrame) cancelAnimationFrame(panAnim);
     var from = PAN, start = Date.now();
     (function step() {
       var k = Math.min(1, (Date.now() - start) / 500), e = 1 - Math.pow(1 - k, 3);
-      PAN = from * (1 - e); redraw();
+      PAN = from * (1 - e); applyPan();
       if (k < 1) { panAnim = window.requestAnimationFrame ? requestAnimationFrame(step) : setTimeout(step, 16); }
-      else { PAN = 0; panAnim = null; redraw(); try { if (window.parent && window.parent.cadreResumeSoon) window.parent.cadreResumeSoon(); } catch (e) {} }
+      else { PAN = 0; panAnim = null; applyPan(); try { if (window.parent && window.parent.cadreResumeSoon) window.parent.cadreResumeSoon(); } catch (e) {} }
     })();
   }
   wrap.addEventListener("touchstart", function (ev) {
@@ -357,7 +361,7 @@ el("days").addEventListener("touchstart", function () { lastDaysTouch = Date.now
     var dx = ev.touches[0].clientX - panStartX;
     PAN = clampPan(panStartVal - dx * MSPX);
     if (ev.cancelable) ev.preventDefault();
-    schedule();
+    applyPan();
   }, { passive: false });
   wrap.addEventListener("touchend", function () {
     panning = false;
