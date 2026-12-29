@@ -8,11 +8,11 @@
 <style>
   :root {
     --bg:#0c2430; --panel:#0f2a36; --card:#133443; --ink:#eef3f1; --muted:#9fb8be; --faint:#7f9ba3; --faint2:#5f7f89;
-    --line:#23495a; --accent:#7cc4d6; --market:#6fbf73; --marketbg:rgba(111,191,115,0.14); --gold:#f2b544;
+    --line:#23495a; --accent:#7cc4d6; --market:#6fbf73; --marketbg:rgba(111,191,115,0.14); --gold:#f2b544; --band:rgba(124,196,214,0.14); --citybar:#7cc4d6;
   }
   :root[data-theme="light"] {
     --bg:#f2f6fb; --panel:#ffffff; --card:#f4f7fb; --ink:#14254a; --muted:#55657f; --faint:#6b7a92; --faint2:#8b97aa;
-    --line:#dde4ee; --accent:#2c5aa0; --market:#2e8b57; --marketbg:rgba(46,139,87,0.10); --gold:#e08a1e;
+    --line:#dde4ee; --accent:#2c5aa0; --market:#2e8b57; --marketbg:rgba(46,139,87,0.10); --gold:#e08a1e; --band:rgba(44,90,160,0.08); --citybar:#2c5aa0;
   }
   html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
   body { font-family: "Barlow", "Roboto", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
@@ -52,12 +52,14 @@
   .eDay { font-size: 15px; font-weight: 700; color: var(--gold); text-transform: uppercase; letter-spacing: 0.5px; }
   .eTime { font-size: 26px; font-weight: 700; color: var(--accent); line-height: 1.1; }
   .eEnd { font-size: 17px; font-weight: 600; color: var(--muted); margin-top: 1px; }
-  /* en-tête de commune (regroupement) */
-  .eCity { font-size: 23px; font-weight: 700; color: var(--accent); margin: 16px 0 2px; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
-  .eCity .eKm { font-size: 17px; font-weight: 600; color: var(--faint); margin-left: 8px; }
-  .eCity .eCnt { font-size: 16px; font-weight: 700; color: var(--faint2); background: var(--marketbg); border-radius: 11px; padding: 1px 10px; margin-left: 10px; }
+  /* en-tête de commune (regroupement) : bandeau pour bien séparer des heures */
+  .eCity { font-size: 22px; font-weight: 700; color: var(--ink); margin: 20px 0 8px; padding: 8px 15px;
+           background: var(--band); border-left: 5px solid var(--citybar); border-radius: 10px;
+           display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+  .eCity .eKm { font-size: 17px; font-weight: 600; color: var(--muted); margin-left: 9px; }
+  .eCity .eCnt { font-size: 16px; font-weight: 700; color: var(--faint2); background: var(--panel); border-radius: 11px; padding: 1px 10px; margin-left: auto; }
   .eGrp:first-child .eCity { margin-top: 0; }
-  .eGrp .e:first-of-type { border-top: none; }
+  .eGrp .e:last-of-type { border-bottom: none; }
   /* liste des sorties : défile au doigt, fondu en bas quand il y en a d'autres */
   #outWrap { position: relative; }
   #outList { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
