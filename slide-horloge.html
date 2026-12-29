@@ -97,7 +97,7 @@
       </div>
       <div class="row actions">
         <button id="mGo" class="big-btn go" data-act="m-go">Démarrer</button>
-        <button class="big-btn ghost" data-act="m-reset">Réinitialiser</button>
+        <button id="mReset" class="big-btn ghost" data-act="m-reset">Réinitialiser</button>
       </div>
     </div>
     <div class="col c2">
@@ -202,6 +202,7 @@ function renderChips() {
 function renderStatic() {   /* boutons + visibilité des réglages selon l'état */
   var running = M.run, paused = (!M.run && M.rem > 0);
   el("mSetup").style.display = (running || paused) ? "none" : "block";
+  el("mReset").style.display = (running || paused) ? "" : "none";   /* « Réinitialiser » inutile quand le minuteur est à l'arrêt */
   el("mGo").innerHTML = running ? "Pause" : (paused ? "Reprendre" : "Démarrer");
   el("mSub").innerHTML = paused ? "en pause" : (running ? "en cours" : "");
   el("cGo").innerHTML = C.run ? "Pause" : "Démarrer";
