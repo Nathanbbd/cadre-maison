@@ -158,8 +158,8 @@ var CATALOG = {
   "retour":       { src: "slide-retour.html",       short: "Retour", title: "Retour",          icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M3 15v-2.6l2.2-4.1a1.6 1.6 0 0 1 1.4-.8h6.3a1.6 1.6 0 0 1 1.2.6L17.9 11H20a1 1 0 0 1 1 1v3"/><path class="ic" d="M3 15h2.2M9.4 15h5.2M18.8 15H21M8 11h6.2"/><circle class="ic" cx="7.3" cy="15.2" r="1.8"/><circle class="ic" cx="16.7" cy="15.2" r="1.8"/></svg>' },
   "bateau":       { src: "slide-bateau.html",        short: "Bateau", title: "Sortie bateau",   icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M3 17h16l-2.2 3H5.2z"/><path class="ic" d="M12 4v10"/><path class="ic" d="M12 5l6 8h-6z"/></svg>' },
   "sorties":      { src: "slide-sorties.html?v=3",       short: "Sorties", title: "Marchés et sorties", icon: '<svg viewBox="0 0 24 24"><path class="ic" d="M4 9h16l-1.4 10.2a1.5 1.5 0 0 1-1.5 1.3H6.9a1.5 1.5 0 0 1-1.5-1.3z"/><path class="ic" d="M8.5 9 11 4M15.5 9 13 4"/></svg>' },
-  "clim":         { src: "slide-clim.html?v=21",          short: "Clim", title: "Climatisation",   icon: '<svg viewBox="0 0 24 24"><rect class="ic" x="3" y="4.5" width="18" height="7" rx="2"/><path class="ic" d="M6.5 8.5h4M16 8.5h1.5"/><path class="ic" d="M7 15c0 1.6 1.6 1.6 1.6 3.2M12 15c0 1.6 1.6 1.6 1.6 3.2M17 15c0 1.6 1.6 1.6 1.6 3.2"/></svg>' },
-  "horloge":      { src: "slide-horloge.html?v=2",        short: "Horloge", title: "Minuteur & chrono", icon: '<svg viewBox="0 0 24 24"><circle class="ic" cx="12" cy="13" r="8"/><path class="ic" d="M12 13V8.5M12 13l3.5 2M9 2h6"/></svg>' }
+  "clim":         { src: "slide-clim.html?v=22",          short: "Clim", title: "Climatisation",   icon: '<svg viewBox="0 0 24 24"><rect class="ic" x="3" y="4.5" width="18" height="7" rx="2"/><path class="ic" d="M6.5 8.5h4M16 8.5h1.5"/><path class="ic" d="M7 15c0 1.6 1.6 1.6 1.6 3.2M12 15c0 1.6 1.6 1.6 1.6 3.2M17 15c0 1.6 1.6 1.6 1.6 3.2"/></svg>' },
+  "horloge":      { src: "slide-horloge.html?v=3",        short: "Horloge", title: "Minuteur & chrono", icon: '<svg viewBox="0 0 24 24"><circle class="ic" cx="12" cy="13" r="8"/><path class="ic" d="M12 13V8.5M12 13l3.5 2M9 2h6"/></svg>' }
 };
 /* Config par défaut (repli si le Worker est injoignable) */
 var DEFAULT_PAGES = [
@@ -310,9 +310,9 @@ function resumeRotation() {
   if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
   show(inRotation(PAGES[cur]) ? cur : (rotationList()[0] || 0));
 }
+/* barre de progression : 4 fois/s suffisent (avant : 60 img/s en continu via requestAnimationFrame) */
 function loop() {
   if (!paused && curFill) curFill.style.width = (Math.min(1, (Date.now() - start) / curDur) * 100) + "%";
-  window.requestAnimationFrame ? requestAnimationFrame(loop) : setTimeout(loop, 100);
 }
 function attachTouch(fr) {
   try { var d = fr.contentDocument || (fr.contentWindow && fr.contentWindow.document); if (!d) return;
@@ -406,7 +406,7 @@ document.getElementById("setClose").onclick = closeSettings;
 document.getElementById("settings").onclick = function (e) { if (e.target === this) closeSettings(); };
 
 buildUI(PAGES);
-loop();
+loop(); setInterval(loop, 250);
 
 /* ======================= Veille / Absent / Config (Worker admin) ======================= */
 var ADMIN_URL = "https://cadre-adminlpl.boisbourdinnathande.workers.dev";
