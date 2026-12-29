@@ -129,6 +129,24 @@
   .sBtn { height: 50px; line-height: 50px; padding: 0 26px; border-radius: 25px; font-size: 20px; font-weight: 700; cursor: pointer; }
   #setReset { border: 1px solid var(--navsep); color: var(--navic); }
   #setClose { margin-left: auto; background: var(--navactive); color: #fff; }
+  /* ===== Surprise Bonne année (cachée : aucun onglet, hors rotation, invisible avant minuit) ===== */
+  #ny { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 500; display: none; background: #05060f; overflow: hidden; }
+  #ny.on { display: block; }
+  #nyCanvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+  #nyWrap { position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+    -webkit-justify-content: center; justify-content: center; text-align: center; pointer-events: none; }
+  #nyCount { font-size: 42vmin; font-weight: 800; color: #fff; line-height: 1;
+    text-shadow: 0 0 40px rgba(255,220,150,0.85), 0 6px 34px rgba(0,0,0,0.6); }
+  #nyHello { display: none; }
+  #ny.party #nyCount { display: none; }
+  #ny.party #nyHello { display: block; -webkit-animation: nyPop 0.9s ease-out both; animation: nyPop 0.9s ease-out both; }
+  #nyBonne { font-size: 13vmin; font-weight: 500; font-style: italic; color: #ffe6ad; letter-spacing: 2px;
+    text-shadow: 0 0 28px rgba(255,180,80,0.7); margin-bottom: 1vmin; }
+  #nyYear { font-size: 36vmin; font-weight: 800; color: #fff; line-height: 0.95;
+    text-shadow: 0 0 50px rgba(255,210,120,0.9), 0 8px 44px rgba(0,0,0,0.6); }
+  @-webkit-keyframes nyPop { 0%{opacity:0;-webkit-transform:scale(0.6)} 60%{opacity:1;-webkit-transform:scale(1.06)} 100%{opacity:1;-webkit-transform:scale(1)} }
+  @keyframes nyPop { 0%{opacity:0;transform:scale(0.6)} 60%{opacity:1;transform:scale(1.06)} 100%{opacity:1;transform:scale(1)} }
 </style>
 </head>
 <body>
@@ -146,6 +164,7 @@
     <div id="wifiBody"></div>
     <div id="wifiClose">Fermer</div>
   </div></div>
+  <div id="ny"><canvas id="nyCanvas"></canvas><div id="nyWrap"><div id="nyCount"></div><div id="nyHello"><div id="nyBonne">Bonne année</div><div id="nyYear">2027</div></div></div></div>
 
 <script src="common.js"></script>
 <script src="qrcode.js"></script>
@@ -488,6 +507,85 @@ if (ADMIN_URL) { pollState(); setInterval(pollState, 60000); setInterval(applyBl
 
 /* Filet de sécurité : recharge tout le dashboard une fois par heure. */
 setInterval(function () { try { location.reload(); } catch (e) {} }, 60 * 60 * 1000);
+
+/* ======================= Surprise Bonne année 2027 =======================
+   Surface cachée, pilotée par l'horloge du cadre. Invisible tant que ce n'est pas
+   le 31/12 à 23h59 : compte à rebours géant (10 → 0) puis feux d'artifice + « Bonne année 2027 »
+   pendant ~2 min, par-dessus TOUT (même la veille). Rien dans les onglets ni la rotation.
+   Prévisualisation secrète pour tester : ouvrir l'URL avec ?ny=1 (ou #ny). */
+(function () {
+  var ny = document.getElementById("ny"); if (!ny) return;
+  var cv = document.getElementById("nyCanvas"), ctx = cv.getContext && cv.getContext("2d");
+  var countEl = document.getElementById("nyCount");
+  if (!ctx) return;
+
+  var REAL_TARGET = new Date(2027, 0, 1, 0, 0, 0).getTime();   /* minuit, passage à 2027 (heure locale du cadre) */
+  var COUNT_MS = 10000, PARTY_MS = 120000;                     /* 10 s de compte à rebours, 2 min de fête */
+  var preview = false, PV_TARGET = 0, PV_PARTY = 24000;
+  try { if (/[?&]ny=1(&|$)/.test(location.search) || location.hash === "#ny") { preview = true; PV_TARGET = Date.now() + 9000; } } catch (e) {}
+
+  var W = 0, H = 0, rockets = [], parts = [], raf = null, lastLaunch = 0, active = false, launching = false;
+  var COLORS = ["#ff5c5c", "#ffd54f", "#69f0ae", "#40c4ff", "#e879f9", "#ffab40", "#fff176", "#80d8ff", "#ff8a80"];
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function size() { W = cv.width = ny.offsetWidth || 1280; H = cv.height = ny.offsetHeight || 800; }
+
+  function launch() {
+    rockets.push({ x: rnd(W * 0.12, W * 0.88), y: H + 6, ty: rnd(H * 0.1, H * 0.46), vy: -rnd(11, 15), col: COLORS[(Math.random() * COLORS.length) | 0] });
+  }
+  function burst(x, y, col) {
+    var n = 40, i, a, sp;
+    for (i = 0; i < n; i++) { a = Math.PI * 2 * i / n + rnd(-0.12, 0.12); sp = rnd(2.0, 6.0); parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, col: col }); }
+    if (parts.length > 520) parts.splice(0, parts.length - 520);   /* garde-fou mémoire/CPU sur le WebView du cadre */
+  }
+  function frame() {
+    if (!active) { raf = null; return; }
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "rgba(5,6,15,0.22)"; ctx.fillRect(0, 0, W, H);   /* traînée : efface doucement l'image précédente */
+    ctx.globalCompositeOperation = "lighter";
+    var now = Date.now(), i, r, j, p;
+    if (launching && now - lastLaunch > rnd(360, 720)) { launch(); lastLaunch = now; }
+    for (i = rockets.length - 1; i >= 0; i--) {
+      r = rockets[i]; r.y += r.vy;
+      ctx.globalAlpha = 1; ctx.fillStyle = r.col; ctx.beginPath(); ctx.arc(r.x, r.y, 2.5, 0, 7); ctx.fill();
+      if (r.y <= r.ty) { burst(r.x, r.y, r.col); rockets.splice(i, 1); }
+    }
+    for (j = parts.length - 1; j >= 0; j--) {
+      p = parts[j]; p.vy += 0.05; p.vx *= 0.985; p.vy *= 0.985; p.x += p.vx; p.y += p.vy; p.life -= 0.012;
+      if (p.life <= 0) { parts.splice(j, 1); continue; }
+      ctx.globalAlpha = p.life < 0 ? 0 : p.life; ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(p.x, p.y, 2.4, 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    raf = (window.requestAnimationFrame || function (cb) { return setTimeout(cb, 16); })(frame);
+  }
+  function start() {
+    if (active) return;
+    active = true; ny.className = "on"; size();
+    try { if (window.pauseRotation) pauseRotation(); } catch (e) {}
+    if (!raf) raf = (window.requestAnimationFrame || function (cb) { return setTimeout(cb, 16); })(frame);
+  }
+  function stop() {
+    if (!active) return;
+    active = false; launching = false; ny.className = ""; rockets = []; parts = [];
+    if (raf && window.cancelAnimationFrame) { cancelAnimationFrame(raf); } raf = null;
+    try { if (window.resumeRotation) resumeRotation(); } catch (e) {}
+  }
+  function tick() {
+    var now = Date.now();
+    var target = preview ? PV_TARGET : REAL_TARGET, partyMs = preview ? PV_PARTY : PARTY_MS;
+    var left = target - now;
+    if (left <= COUNT_MS && left > 0) {               /* compte à rebours */
+      start(); ny.className = "on"; launching = (left <= 3000);
+      countEl.innerHTML = String(Math.ceil(left / 1000));
+    } else if (now >= target && now < target + partyMs) {   /* fête */
+      start(); ny.className = "on party"; launching = true;
+    } else {                                          /* en dehors : invisible */
+      if (active) stop();
+      if (preview && now >= target + partyMs) preview = false;   /* prévisualisation : une seule fois */
+    }
+  }
+  if (window.addEventListener) window.addEventListener("resize", function () { if (active) size(); });
+  setInterval(tick, 200); tick();
+})();
 
 </script>
 </body>
