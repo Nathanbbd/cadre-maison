@@ -48,7 +48,7 @@
   #coef.big #coefVal { color: var(--gold); }
   #coefLbl { font-size: 17px; color: var(--muted); margin-top: 4px; }
 
-  #curveWrap { position: relative; height: 330px; margin: 0 56px; }
+  #curveWrap { position: relative; height: 330px; margin: 0 56px; -ms-touch-action: none; touch-action: none; }
   #curve { display: block; }
 
   /* jours : 6 visibles, on fait glisser du doigt pour voir les suivants */
@@ -321,14 +321,18 @@ el("days").addEventListener("touchstart", function () { lastDaysTouch = Date.now
 (function () {
   var wrap = el("curveWrap");
   if (!wrap) return;
-  var MSPX = 24 * 3600000 / 1168;   /* ms par pixel (fenêtre de 24 h sur 1168 px) */
+  var MSPX = 1.7 * 24 * 3600000 / 1168;   /* ms par pixel : plus sensible (moins de course du doigt) */
   function panMax() {
     if (!EXT || !EXT.length) return 6 * 3600000;
     var last = EXT[EXT.length - 1].date.getTime();
     return Math.max(0, Math.min(3 * 24 * 3600000, last - (NOWMS + 18 * 3600000) - 3600000));
   }
   function clampPan(p) { return Math.max(-6 * 3600000, Math.min(panMax(), p)); }
-  function redraw() { renderCurve(new Date(NOWMS)); }
+  function redraw() {
+    renderCurve(new Date(NOWMS));
+    /* tant qu'on n'est pas revenu à "maintenant", on garde la slide affichée (pas de défilement du diaporama) */
+    try { if (window.parent && window.parent.cadreHold) window.parent.cadreHold(Math.abs(PAN) > 60000); } catch (e) {}
+  }
   function schedule() {
     if (redrawReq) return;
     redrawReq = (window.requestAnimationFrame ? requestAnimationFrame : function (cb) { return setTimeout(cb, 16); })(function () { redrawReq = null; redraw(); });
@@ -358,7 +362,7 @@ el("days").addEventListener("touchstart", function () { lastDaysTouch = Date.now
   wrap.addEventListener("touchend", function () {
     panning = false;
     if (panTO) clearTimeout(panTO);
-    panTO = setTimeout(animateBack, 4000);
+    panTO = setTimeout(animateBack, 6000);
   });
 })();
 
