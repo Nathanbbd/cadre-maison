@@ -344,7 +344,7 @@ el("days").addEventListener("touchstart", function () { lastDaysTouch = Date.now
       var k = Math.min(1, (Date.now() - start) / 500), e = 1 - Math.pow(1 - k, 3);
       PAN = from * (1 - e); redraw();
       if (k < 1) { panAnim = window.requestAnimationFrame ? requestAnimationFrame(step) : setTimeout(step, 16); }
-      else { PAN = 0; panAnim = null; redraw(); }
+      else { PAN = 0; panAnim = null; redraw(); try { if (window.parent && window.parent.cadreResumeSoon) window.parent.cadreResumeSoon(); } catch (e) {} }
     })();
   }
   wrap.addEventListener("touchstart", function (ev) {
