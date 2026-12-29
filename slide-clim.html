@@ -513,7 +513,7 @@ setInterval(function () {
       } else { need = true; }
     }
   }
-  if (need) render();
+  if (need && (!window.CADRE_VISIBLE || CADRE_VISIBLE())) render();
 }, 1000);
 
 /* rafraichit l'etat regulierement quand la slide est visible (~6 s) */

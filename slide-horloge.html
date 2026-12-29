@@ -283,7 +283,9 @@ document.getElementById("flash").addEventListener("click", function () { mReset(
 /* ---- boucle 100 ms : affichage + détection de fin ---- */
 setInterval(function () {
   if (M.run && Date.now() >= M.endAt) { mDone(); return; }
-  tickDisplay();
+  /* on ne réécrit l'affichage que si la slide est visible ET qu'un minuteur/chrono tourne
+     (ou que ça flashe) : plus de mise à jour du DOM 10×/s en continu quand rien ne bouge */
+  if ((M.run || C.run || flashing) && (!window.CADRE_VISIBLE || CADRE_VISIBLE())) tickDisplay();
 }, 100);
 
 restore();
