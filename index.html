@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>Cadre maison — La Plaine-sur-Mer</title>
 <style>
   :root {
@@ -521,8 +524,20 @@ setInterval(function () { try { location.reload(); } catch (e) {} }, 60 * 60 * 1
 
   var REAL_TARGET = new Date(2027, 0, 1, 0, 0, 0).getTime();   /* minuit, passage à 2027 (heure locale du cadre) */
   var COUNT_MS = 10000, PARTY_MS = 120000;                     /* 10 s de compte à rebours, 2 min de fête */
-  var preview = false, PV_TARGET = 0, PV_PARTY = 24000;
+  var preview = false, PV_TARGET = 0, PV_PARTY = 90000;
   try { if (/[?&]ny=1(&|$)/.test(location.search) || location.hash === "#ny") { preview = true; PV_TARGET = Date.now() + 9000; } } catch (e) {}
+
+  /* Rattrapage : si minuit a été manqué (cadre pas rechargé à temps), on relance la fête
+     une fois, au chargement, tant qu'on est le 1er janvier 2027. Ainsi un simple rechargement
+     du cadre déclenche la surprise pour ceux qui sont là aujourd'hui. */
+  var salvageUntil = 0;
+  try {
+    var _d = new Date();
+    if (_d.getFullYear() === 2027 && _d.getMonth() === 0 && _d.getDate() === 1) {
+      var _done = null; try { _done = localStorage.getItem("ny2027done"); } catch (e) {}
+      if (_done !== "1") { salvageUntil = Date.now() + 150000; try { localStorage.setItem("ny2027done", "1"); } catch (e) {} }
+    }
+  } catch (e) {}
 
   var W = 0, H = 0, rockets = [], parts = [], raf = null, lastLaunch = 0, active = false, launching = false;
   var COLORS = ["#ff5c5c", "#ffd54f", "#69f0ae", "#40c4ff", "#e879f9", "#ffab40", "#fff176", "#80d8ff", "#ff8a80"];
@@ -571,6 +586,9 @@ setInterval(function () { try { location.reload(); } catch (e) {} }, 60 * 60 * 1
   }
   function tick() {
     var now = Date.now();
+    if (now < salvageUntil) {          /* rattrapage 1er janvier : fête directe, sans compte à rebours */
+      start(); ny.className = "on party"; launching = true; return;
+    }
     var target = preview ? PV_TARGET : REAL_TARGET, partyMs = preview ? PV_PARTY : PARTY_MS;
     var left = target - now;
     if (left <= COUNT_MS && left > 0) {               /* compte à rebours */
